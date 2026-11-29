@@ -6,11 +6,13 @@ import {
   Query,
   HttpCode,
   HttpStatus,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { FeedbackService } from './feedback.service';
 import { CreateFeedbackDto } from './dto/create-feedback.dto';
 import { Public } from '../auth/decorators/public.decorator';
+import { CmsJwtAuthGuard } from '../cms-auth/guards/cms-jwt-auth.guard';
 
 @ApiTags('feedback')
 @Controller('feedback')
@@ -29,6 +31,7 @@ export class FeedbackController {
   }
 
   @Public()
+  @UseGuards(CmsJwtAuthGuard)
   @Get()
   @ApiOperation({ summary: 'List all feedback submissions (admin)' })
   @ApiQuery({ name: 'page', required: false, type: Number })

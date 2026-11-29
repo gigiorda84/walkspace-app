@@ -7,16 +7,19 @@ import {
   Query,
   UploadedFile,
   UseInterceptors,
+  UseGuards,
   BadRequestException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { MediaService } from '../../media/media.service';
 import { UploadResponseDto, MediaFileListItemDto, MediaFileResponseDto } from '../../media/dto';
 import { Public } from '../../auth/decorators/public.decorator';
+import { CmsJwtAuthGuard } from '../../cms-auth/guards/cms-jwt-auth.guard';
 import { Express } from 'express';
 
 @Controller('admin/media')
 @Public()
+@UseGuards(CmsJwtAuthGuard)
 export class AdminMediaController {
   constructor(private readonly mediaService: MediaService) {}
 

@@ -18,6 +18,7 @@ interface NewBatchForm {
   quantity: number;
   maxUsesPerCode: number;
   expiresAt: string;
+  permanentAccess: boolean;
   codePrefix: string;
 }
 
@@ -29,6 +30,7 @@ export default function NewVoucherBatchPage() {
     defaultValues: {
       quantity: 10,
       maxUsesPerCode: 1,
+      permanentAccess: false,
       codePrefix: '',
     },
   });
@@ -131,6 +133,22 @@ export default function NewVoucherBatchPage() {
                 {errors.tourId && (
                   <p className="mt-1 text-sm text-red-600">{errors.tourId.message}</p>
                 )}
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-900 mb-2">
+                  Access Duration *
+                </label>
+                <select
+                  {...register('permanentAccess', { setValueAs: (value) => value === true || value === 'true' })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                >
+                  <option value="false">48 hours (gift codes)</option>
+                  <option value="true">Forever (sold codes)</option>
+                </select>
+                <p className="mt-1 text-xs text-gray-900">
+                  How long the tour stays unlocked on the phone after a code is redeemed
+                </p>
               </div>
 
               <div className="grid grid-cols-2 gap-4">

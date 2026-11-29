@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import { StorageService } from '../common/storage.service';
+import { activeAccess } from '../common/access';
 import {
   TourListItemDto,
   TourDetailDto,
@@ -27,7 +28,7 @@ export class ToursService {
           select: { language: true, title: true, description: true, completionMessage: true, busInfo: true, coverImage: true, coverTrailer: true },
         },
         coverImage: true,
-        userAccess: userId ? { where: { userId } } : false,
+        userAccess: userId ? { where: { userId, ...activeAccess() } } : false,
       },
     });
 
@@ -111,14 +112,11 @@ export class ToursService {
 
     // Check user access explicitly
     let hasAccess = !tour.isProtected; // Free tours always have access
+    let accessExpiresAt: Date | null = null;
     if (tour.isProtected && userId) {
-      const userAccess = await this.prisma.userTourAccess.findFirst({
-        where: {
-          userId: userId,
-          tourId: tour.id,
-        },
-      });
+      const userAccess = await this.findActiveAccess(userId, tour.id);
       hasAccess = !!userAccess;
+      accessExpiresAt = userAccess?.expiresAt ?? null;
     }
 
     const allVersions = await this.prisma.tourVersion.findMany({
@@ -162,7 +160,28 @@ export class ToursService {
         isDownloaded: false, // Client-side state
       },
       hasAccess,
+      accessExpiresAt,
     };
+  }
+
+  // The mobile apps have no login: an anonymous install (X-Device-Id) is a User row with deviceId
+  async resolveUserId(userId?: string, deviceId?: string): Promise<string | undefined> {
+    if (userId || !deviceId) return userId;
+    const user = await this.prisma.user.findUnique({ where: { deviceId }, select: { id: true } });
+    return user?.id;
+  }
+
+  private findActiveAccess(userId: string, tourId: string) {
+    return this.prisma.userTourAccess.findFirst({
+      where: { userId, tourId, ...activeAccess() },
+    });
+  }
+
+  private async assertAccess(tour: { id: string; isProtected: boolean }, userId?: string) {
+    if (!tour.isProtected) return;
+    if (!userId || !(await this.findActiveAccess(userId, tour.id))) {
+      throw new ForbiddenException('Access denied. Redeem a voucher to access this tour.');
+    }
   }
 
   async getTourManifest(tourId: string, language: string, userId?: string): Promise<ManifestDto> {
@@ -176,20 +195,7 @@ export class ToursService {
     }
 
     // Check user access explicitly for protected tours
-    if (tour.isProtected) {
-      if (!userId) {
-        throw new ForbiddenException('Access denied. Redeem a voucher to access this tour.');
-      }
-      const userAccess = await this.prisma.userTourAccess.findFirst({
-        where: {
-          userId: userId,
-          tourId: tour.id,
-        },
-      });
-      if (!userAccess) {
-        throw new ForbiddenException('Access denied. Redeem a voucher to access this tour.');
-      }
-    }
+    await this.assertAccess(tour, userId);
 
     const version = await this.prisma.tourVersion.findFirst({
       where: { tourId, language, status: 'published' },
@@ -294,20 +300,7 @@ export class ToursService {
     }
 
     // Check user access explicitly for protected tours
-    if (tour.isProtected) {
-      if (!userId) {
-        throw new ForbiddenException('Access denied. Redeem a voucher to access this tour.');
-      }
-      const userAccess = await this.prisma.userTourAccess.findFirst({
-        where: {
-          userId: userId,
-          tourId: tour.id,
-        },
-      });
-      if (!userAccess) {
-        throw new ForbiddenException('Access denied. Redeem a voucher to access this tour.');
-      }
-    }
+    await this.assertAccess(tour, userId);
 
     const version = await this.prisma.tourVersion.findFirst({
       where: { tourId, language, status: 'published' },

@@ -4,6 +4,8 @@ import { VouchersService } from './vouchers.service';
 import { ValidateVoucherDto, VoucherResponseDto, UserToursResponseDto } from './dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { UserResponseDto } from '../auth/dto';
+import { Public } from '../auth/decorators/public.decorator';
+import { DeviceId } from '../common/device-id.decorator';
 
 @ApiTags('vouchers')
 @ApiBearerAuth('JWT-auth')
@@ -11,10 +13,11 @@ import { UserResponseDto } from '../auth/dto';
 export class VouchersController {
   constructor(private readonly vouchersService: VouchersService) {}
 
+  @Public()
   @Post('validate')
   @ApiOperation({
     summary: 'Validate and redeem voucher',
-    description: 'Redeem a voucher code to unlock access to a protected tour. Returns tour information and access details.'
+    description: 'Redeem a voucher code to unlock a protected tour: 48 hours for gift codes, forever for sold codes. Works with a JWT or, for the mobile apps (no login), with the X-Device-Id header.'
   })
   @ApiResponse({
     status: 200,
@@ -26,22 +29,20 @@ export class VouchersController {
     description: 'Voucher expired, exhausted, or invalid'
   })
   @ApiResponse({
-    status: 401,
-    description: 'User not authenticated'
-  })
-  @ApiResponse({
     status: 404,
-    description: 'Voucher code not found'
+    description: 'Voucher code not found or deactivated'
   })
   @ApiResponse({
     status: 409,
     description: 'User already has access to this tour'
   })
   async validateVoucher(
-    @CurrentUser() user: UserResponseDto,
     @Body() dto: ValidateVoucherDto,
+    @CurrentUser() user?: UserResponseDto,
+    @DeviceId() deviceId?: string,
   ): Promise<VoucherResponseDto> {
-    return this.vouchersService.validateAndRedeemVoucher(user.id, dto);
+    const userId = await this.vouchersService.resolveUserId(user?.id, deviceId);
+    return this.vouchersService.validateAndRedeemVoucher(userId, dto);
   }
 
   @Get('my-tours')

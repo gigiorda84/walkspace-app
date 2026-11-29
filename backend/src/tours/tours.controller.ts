@@ -5,6 +5,7 @@ import { TourListItemDto, TourDetailDto, TourPointDto, ManifestDto } from './dto
 import { Public } from '../auth/decorators/public.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { UserResponseDto } from '../auth/dto';
+import { DeviceId } from '../common/device-id.decorator';
 
 @ApiTags('tours')
 @Controller('tours')
@@ -22,8 +23,11 @@ export class ToursController {
     description: 'List of tours retrieved successfully',
     type: [TourListItemDto]
   })
-  async listTours(@CurrentUser() user?: UserResponseDto): Promise<TourListItemDto[]> {
-    return this.toursService.listTours(user?.id);
+  async listTours(
+    @CurrentUser() user?: UserResponseDto,
+    @DeviceId() deviceId?: string,
+  ): Promise<TourListItemDto[]> {
+    return this.toursService.listTours(await this.toursService.resolveUserId(user?.id, deviceId));
   }
 
   @Public()
@@ -56,11 +60,13 @@ export class ToursController {
     @Param('id') id: string,
     @Query('language') language: string,
     @CurrentUser() user?: UserResponseDto,
+    @DeviceId() deviceId?: string,
   ): Promise<TourDetailDto> {
     if (!language) {
       throw new NotFoundException('Language query parameter is required');
     }
-    return this.toursService.getTourDetails(id, language, user?.id);
+    const userId = await this.toursService.resolveUserId(user?.id, deviceId);
+    return this.toursService.getTourDetails(id, language, userId);
   }
 
   @Public()
@@ -97,11 +103,13 @@ export class ToursController {
     @Param('id') id: string,
     @Query('language') language: string,
     @CurrentUser() user?: UserResponseDto,
+    @DeviceId() deviceId?: string,
   ): Promise<ManifestDto> {
     if (!language) {
       throw new NotFoundException('Language query parameter is required');
     }
-    return this.toursService.getTourManifest(id, language, user?.id);
+    const userId = await this.toursService.resolveUserId(user?.id, deviceId);
+    return this.toursService.getTourManifest(id, language, userId);
   }
 
   @Public()
@@ -138,10 +146,12 @@ export class ToursController {
     @Param('id') id: string,
     @Query('language') language: string,
     @CurrentUser() user?: UserResponseDto,
+    @DeviceId() deviceId?: string,
   ): Promise<TourPointDto[]> {
     if (!language) {
       throw new NotFoundException('Language query parameter is required');
     }
-    return this.toursService.getTourPoints(id, language, user?.id);
+    const userId = await this.toursService.resolveUserId(user?.id, deviceId);
+    return this.toursService.getTourPoints(id, language, userId);
   }
 }

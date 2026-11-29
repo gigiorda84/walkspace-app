@@ -6,6 +6,7 @@ export interface VoucherBatch {
   description: string;
   tourId: string;
   createdByUserId: string;
+  permanentAccess: boolean; // true = sold codes (forever), false = gift codes (48h)
   createdAt: string;
   voucherCount?: number;
 }
@@ -29,6 +30,7 @@ export interface CreateVoucherBatchRequest {
   quantity: number;
   maxUsesPerCode: number;
   expiresAt: string;
+  permanentAccess: boolean;
   codePrefix?: string;
 }
 

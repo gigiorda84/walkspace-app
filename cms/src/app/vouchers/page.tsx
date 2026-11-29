@@ -137,6 +137,9 @@ export default function VouchersPage() {
                           <Ticket size={16} className="mr-2 text-gray-900" />
                           {batch.voucherCount || 0} codes
                         </div>
+                        <div className="text-xs text-gray-900">
+                          {batch.permanentAccess ? 'Forever (sold)' : '48 hours (gift)'}
+                        </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="flex items-center text-sm text-gray-900">

@@ -5,6 +5,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
+import { ACCESS_DURATION_HOURS, activeAccess } from '../common/access';
 import {
   ValidateVoucherDto,
   VoucherResponseDto,
@@ -15,6 +16,21 @@ import {
 @Injectable()
 export class VouchersService {
   constructor(private readonly prisma: PrismaService) {}
+
+  // The mobile apps have no login: find or create the anonymous User for this install
+  async resolveUserId(userId?: string, deviceId?: string): Promise<string> {
+    if (userId) return userId;
+    if (!deviceId) {
+      throw new BadRequestException('Missing device id');
+    }
+    const user = await this.prisma.user.upsert({
+      where: { deviceId },
+      create: { deviceId },
+      update: {},
+      select: { id: true },
+    });
+    return user.id;
+  }
 
   async validateAndRedeemVoucher(
     userId: string,
@@ -27,6 +43,7 @@ export class VouchersService {
     const voucher = await this.prisma.voucher.findUnique({
       where: { code },
       include: {
+        batch: { select: { permanentAccess: true } },
         tour: {
           include: {
             versions: {
@@ -38,7 +55,7 @@ export class VouchersService {
       },
     });
 
-    if (!voucher) {
+    if (!voucher || !voucher.isActive) {
       throw new NotFoundException('Invalid voucher code');
     }
 
@@ -57,30 +74,42 @@ export class VouchersService {
     if (!tourId) {
       throw new BadRequestException('This voucher is not associated with a tour');
     }
+    if (dto.tourId && dto.tourId !== tourId) {
+      throw new BadRequestException('This voucher is for a different tour');
+    }
 
-    // Check if user already has access
-    const existingAccess = await this.prisma.userTourAccess.findUnique({
-      where: {
-        userId_tourId: {
-          userId,
-          tourId,
-        },
-      },
+    // Sold codes unlock the tour forever, gift codes for 48 hours
+    const permanent = voucher.batch?.permanentAccess ?? false;
+
+    // Check if user already has (non-expired) access. A sold code may replace a running 48h grant.
+    const existingAccess = await this.prisma.userTourAccess.findFirst({
+      where: { userId, tourId, ...activeAccess() },
     });
 
-    if (existingAccess) {
+    if (existingAccess && (existingAccess.expiresAt === null || !permanent)) {
       throw new ConflictException('You already have access to this tour');
     }
 
-    // Atomic transaction: create access + redemption + increment usage
+    const expiresAt = permanent
+      ? null
+      : new Date(Date.now() + ACCESS_DURATION_HOURS * 60 * 60 * 1000);
+
+    // Atomic transaction: claim a use + grant access + record redemption
     await this.prisma.$transaction(async (tx) => {
-      // Grant access
-      await tx.userTourAccess.create({
-        data: {
-          userId,
-          tourId,
-          source: 'voucher',
-        },
+      // Conditional increment so simultaneous redemptions can't exceed maxUses
+      const claimed = await tx.voucher.updateMany({
+        where: { id: voucher.id, isActive: true, usesSoFar: { lt: voucher.maxUses } },
+        data: { usesSoFar: { increment: 1 } },
+      });
+      if (claimed.count === 0) {
+        throw new BadRequestException('This voucher has reached its maximum usage limit');
+      }
+
+      // Grant access (renews an expired grant for the same tour)
+      await tx.userTourAccess.upsert({
+        where: { userId_tourId: { userId, tourId } },
+        create: { userId, tourId, source: 'voucher', expiresAt },
+        update: { source: 'voucher', expiresAt },
       });
 
       // Record redemption
@@ -89,16 +118,6 @@ export class VouchersService {
           voucherId: voucher.id,
           userId,
           tourId,
-        },
-      });
-
-      // Increment usage counter
-      await tx.voucher.update({
-        where: { id: voucher.id },
-        data: {
-          usesSoFar: {
-            increment: 1,
-          },
         },
       });
     });
@@ -111,6 +130,7 @@ export class VouchersService {
       message: 'Voucher redeemed successfully',
       tourId,
       tourTitle,
+      expiresAt,
     };
   }
 

@@ -23,4 +23,5 @@ export class TourDetailDto {
     isDownloaded: boolean;
   };
   hasAccess: boolean;
+  accessExpiresAt: Date | null; // null = no expiry (free tour or permanent access)
 }

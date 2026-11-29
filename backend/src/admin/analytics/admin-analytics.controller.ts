@@ -1,4 +1,4 @@
-import { Controller, Get, Query, Res } from '@nestjs/common';
+import { Controller, Get, Query, Res, UseGuards } from '@nestjs/common';
 import { Response } from 'express';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { AdminAnalyticsService } from './admin-analytics.service';
@@ -10,10 +10,12 @@ import {
   SessionItemDto,
 } from './dto';
 import { Public } from '../../auth/decorators/public.decorator';
+import { CmsJwtAuthGuard } from '../../cms-auth/guards/cms-jwt-auth.guard';
 
 @ApiTags('admin-analytics')
 @Controller('admin/analytics')
 @Public()
+@UseGuards(CmsJwtAuthGuard)
 export class AdminAnalyticsController {
   constructor(private readonly adminAnalyticsService: AdminAnalyticsService) {}
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Download, Ticket, CheckCircle, XCircle, Calendar } from 'lucide-react';
 import Link from 'next/link';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
@@ -25,6 +25,14 @@ export default function VoucherBatchDetailPage() {
   const { data: vouchers = [], isLoading: isVouchersLoading } = useQuery({
     queryKey: ['vouchers', batchId],
     queryFn: () => vouchersApi.getVouchersByBatch(batchId),
+  });
+
+  // Deactivate a code (e.g. a group code that leaked) or activate it again
+  const queryClient = useQueryClient();
+  const toggleMutation = useMutation({
+    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
+      vouchersApi.toggleVoucher(id, isActive),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['vouchers', batchId] }),
   });
 
   // Fetch tour details
@@ -107,6 +115,12 @@ export default function VoucherBatchDetailPage() {
                   <div>
                     <dt className="text-sm font-medium text-gray-900">Tour</dt>
                     <dd className="mt-1 text-sm text-gray-900">{tour?.slug || 'Unknown'}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-sm font-medium text-gray-900">Access Duration</dt>
+                    <dd className="mt-1 text-sm text-gray-900">
+                      {batch?.permanentAccess ? 'Forever (sold codes)' : '48 hours (gift codes)'}
+                    </dd>
                   </div>
                   <div>
                     <dt className="text-sm font-medium text-gray-900">Created</dt>
@@ -245,6 +259,13 @@ export default function VoucherBatchDetailPage() {
                                     Inactive
                                   </span>
                                 )}
+                                <button
+                                  onClick={() => toggleMutation.mutate({ id: voucher.id, isActive: !voucher.isActive })}
+                                  disabled={toggleMutation.isPending}
+                                  className="ml-3 text-xs font-medium text-indigo-600 hover:text-indigo-800 disabled:opacity-50"
+                                >
+                                  {voucher.isActive ? 'Deactivate' : 'Activate'}
+                                </button>
                               </td>
                             </tr>
                           );

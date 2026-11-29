@@ -10,7 +10,7 @@ const navigation = [
   { name: 'Media Library', href: '/media', icon: Upload },
   { name: 'Analytics', href: '/analytics', icon: BarChart3 },
   { name: 'Feedback', href: '/feedback', icon: MessageSquare },
-  // { name: 'Vouchers', href: '/vouchers', icon: Ticket },  // Hidden for now
+  { name: 'Vouchers', href: '/vouchers', icon: Ticket },
 ];
 
 export function Sidebar() {

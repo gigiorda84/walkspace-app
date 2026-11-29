@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { TerminusModule } from '@nestjs/terminus';
 import { APP_GUARD } from '@nestjs/core';
@@ -16,8 +16,12 @@ import { AnalyticsModule } from './analytics/analytics.module';
 import { AdminToursModule } from './admin/tours/admin-tours.module';
 import { AdminMediaModule } from './admin/media/admin-media.module';
 import { AdminAnalyticsModule } from './admin/analytics/admin-analytics.module';
+import { AdminVouchersModule } from './admin/vouchers/admin-vouchers.module';
 import { SetupModule } from './setup/setup.module';
 import { FeedbackModule } from './feedback/feedback.module';
+import { AppVersionMiddleware } from './common/app-version.middleware';
+import { ToursController } from './tours/tours.controller';
+import { VouchersController } from './vouchers/vouchers.controller';
 
 @Module({
   imports: [
@@ -35,6 +39,7 @@ import { FeedbackModule } from './feedback/feedback.module';
     AdminToursModule,
     AdminMediaModule,
     AdminAnalyticsModule,
+    AdminVouchersModule,
     SetupModule,
     FeedbackModule,
   ],
@@ -49,4 +54,9 @@ import { FeedbackModule } from './feedback/feedback.module';
   ],
   exports: [PrismaService],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    // Only the routes the mobile apps need to play a tour
+    consumer.apply(AppVersionMiddleware).forRoutes(ToursController, VouchersController);
+  }
+}

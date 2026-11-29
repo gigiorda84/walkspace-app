@@ -20,6 +20,7 @@ model User {
   name                String?
   preferredLanguage   String   @default("en") @map("preferred_language")
   mailingListOptIn    Boolean  @default(false) @map("mailing_list_opt_in")
+  deviceId            String?  @unique @map("device_id") // anonymous app install (no login)
   createdAt           DateTime @default(now()) @map("created_at")
   updatedAt           DateTime @updatedAt @map("updated_at")
 
@@ -174,6 +175,7 @@ model UserTourAccess {
   userId    String   @map("user_id")
   tourId    String   @map("tour_id")
   source    String   // "free", "voucher"
+  expiresAt DateTime? @map("expires_at") // null = never expires
   createdAt DateTime @default(now()) @map("created_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -189,6 +191,7 @@ model VoucherBatch {
   description     String?  @db.Text
   tourId          String?  @map("tour_id")
   createdByUserId String   @map("created_by_user_id")
+  permanentAccess Boolean  @default(false) @map("permanent_access") // true = sold codes (forever), false = gift codes (48h)
   createdAt       DateTime @default(now()) @map("created_at")
 
   tour      Tour?      @relation(fields: [tourId], references: [id])
@@ -206,6 +209,7 @@ model Voucher {
   maxUses    Int       @default(1) @map("max_uses")
   usesSoFar  Int       @default(0) @map("uses_so_far")
   expiresAt  DateTime? @map("expires_at")
+  isActive   Boolean   @default(true) @map("is_active")
   createdAt  DateTime  @default(now()) @map("created_at")
   updatedAt  DateTime  @updatedAt @map("updated_at")
 

@@ -235,10 +235,10 @@ export default function UnifiedTourEditorPage() {
   // Auto-save tour metadata mutation
   const updateTourMutation = useMutation({
     mutationFn: (data: typeof tourData) => toursApi.updateTour(tourId, data),
-    onSuccess: () => {
+    onSuccess: (_, savedData) => {
       console.log('✅ Tour metadata saved successfully');
       queryClient.invalidateQueries({ queryKey: ['tour', tourId] });
-      setLastSavedTour(JSON.stringify(tourData));
+      setLastSavedTour(JSON.stringify(savedData));
       setSavingTour(false);
     },
     onError: (error: any) => {
@@ -314,14 +314,16 @@ export default function UnifiedTourEditorPage() {
     },
   });
 
-  // Auto-save tour metadata on blur
-  const handleTourFieldBlur = () => {
-    const current = JSON.stringify(tourData);
+  // Auto-save tour metadata. onChange handlers must pass the new data: the state they just set
+  // isn't visible until the next render.
+  const saveTourData = (data: typeof tourData) => {
+    const current = JSON.stringify(data);
     if (current !== lastSavedTour && !savingTour) {
       setSavingTour(true);
-      updateTourMutation.mutate(tourData);
+      updateTourMutation.mutate(data);
     }
   };
+  const handleTourFieldBlur = () => saveTourData(tourData);
 
   // Update point location mutation
   const updatePointMutation = useMutation({
@@ -856,8 +858,9 @@ export default function UnifiedTourEditorPage() {
                 <select
                   value={tourData.defaultDifficulty}
                   onChange={(e) => {
-                    setTourData({ ...tourData, defaultDifficulty: e.target.value });
-                    handleTourFieldBlur();
+                    const updated = { ...tourData, defaultDifficulty: e.target.value };
+                    setTourData(updated);
+                    saveTourData(updated);
                   }}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 text-gray-900"
                 >
@@ -872,8 +875,9 @@ export default function UnifiedTourEditorPage() {
                     type="checkbox"
                     checked={tourData.isProtected}
                     onChange={(e) => {
-                      setTourData({ ...tourData, isProtected: e.target.checked });
-                      handleTourFieldBlur();
+                      const updated = { ...tourData, isProtected: e.target.checked };
+                      setTourData(updated);
+                      saveTourData(updated);
                     }}
                     className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
                   />

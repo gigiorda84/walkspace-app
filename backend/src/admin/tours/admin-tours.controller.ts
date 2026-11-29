@@ -8,6 +8,7 @@ import { Public } from '../../auth/decorators/public.decorator';
 @ApiTags('admin-tours')
 @Controller('admin/tours')
 @Public()
+@UseGuards(CmsJwtAuthGuard)
 export class AdminToursController {
   constructor(private readonly adminToursService: AdminToursService) {}
 

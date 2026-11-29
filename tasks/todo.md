@@ -1,3 +1,142 @@
+# Tour a pagamento (48 ore) + codici voucher + blocco versioni vecchie (2 Nov 2026)
+
+## Decisioni (utente, 2 Nov 2026)
+- Prezzi: 1 tour a 4,99 €, 2 tour a 7,99 €; ascolto per **48 ore dall'acquisto o dal riscatto del codice**.
+- Voucher gratuiti: stessa regola, **48 ore** dal riscatto. Codici singoli (1 uso) o di gruppo (N usi).
+- PayPal/Satispay **solo fuori dall'app** (vendita di codici a gruppi, scuole, eventi, sito). Dentro l'app
+  è vietato per i contenuti digitali (Apple 3.1.1, Google Payments policy).
+- Ordine: **prima versione = codici + blocco versioni vecchie**; **seconda versione = acquisto in-app**.
+- Niente login: l'accesso è legato al telefono tramite un ID di installazione casuale (header `X-Device-Id`).
+
+## Variazione (utente, 29 Nov 2026)
+- **Codici omaggio = 48 ore. Tour acquistati = per sempre.**
+- Codici venduti fuori dall'app (PayPal/Satispay): **si sceglie per ogni lotto** nel CMS, "48 ore (omaggio)"
+  oppure "per sempre (venduto)".
+- Acquisto in-app (versione 2): per sempre → Apple "acquisto non consumabile", Google "prodotto singolo
+  non consumabile"; "Ripristina acquisti" lo recupera anche dopo una reinstallazione o su un telefono nuovo.
+
+## Situazione attuale (analisi del codice)
+- Backend: `points` e `manifest` danno 403 sui tour protetti se manca un utente con login
+  (`tours.service.ts:179-192`, `:297-310`). Nessuna scadenza dell'accesso.
+- App Android e iOS: nessun login, nessuna schermata codici, nessun acquisto; un tour protetto oggi non si
+  può ascoltare. Nessuna delle due invia la propria versione.
+- CMS: pagine voucher già pronte (`cms/src/app/vouchers/*`, link nascosto in `Sidebar.tsx:13`) ma gli
+  endpoint `/admin/voucher-batches` nel backend **non esistono**.
+- ⚠️ Tutti gli endpoint `/admin/*` sono accessibili **senza login** (`@Public()` + la guardia globale salta
+  `/admin`, `jwt-auth.guard.ts:20-23`). Il CMS invia già il token (`cms/src/lib/api/client.ts:15-17`).
+- Riscatto voucher non atomico: l'incremento di `usesSoFar` non controlla `maxUses` dentro la transazione.
+
+## Fase 0 — Sicurezza CMS (prerequisito: altrimenti chiunque può generarsi codici)
+- [x] `@UseGuards(CmsJwtAuthGuard)` sui controller admin (tours, media, analytics, nuovi voucher).
+- [x] In più: `GET /feedback` (lista con le email, usata solo dal CMS) era pubblico → ora richiede il
+      login CMS. `POST /feedback` (modulo delle app) resta pubblico.
+- [x] Verifica locale: senza token → 401 su tutti; con login CMS → 200; il CMS funziona (browser).
+
+## Fase 1 — Backend + CMS (compatibile con le app attuali)
+- [x] Migrazione `20261102120000_paid_access`: `users.device_id` (unico), `user_tour_access.expires_at`
+      (vuoto = per sempre), `vouchers.is_active`. Applicata in locale; `migrate diff` = vuoto.
+- [x] Identità: `@DeviceId()` (`common/device-id.decorator.ts`) legge `X-Device-Id`; `ToursService.resolveUserId`
+      trova l'utente-dispositivo (creato solo al primo riscatto, in `VouchersService.resolveUserId`).
+- [x] Accesso valido = `activeAccess()` (`common/access.ts`); `assertAccess` sostituisce i due blocchi
+      duplicati di manifest/points; il detail restituisce `hasAccess` + `accessExpiresAt`.
+- [x] `POST /vouchers/validate` pubblico (JWT o `X-Device-Id`), accetta `tourId` (codice di un altro tour
+      → 400), codice disattivato → 404, uso conteggiato in modo atomico, accesso 48h, rinnovo se scaduto.
+- [x] `AdminVouchersModule`: tutti gli endpoint che il CMS già chiama. Codici `PREFISSO-XXXXXXXX`
+      (crypto, senza 0/O/1/I). Scadenza "fine giornata" in ora italiana. Lotto con codici già usati
+      non eliminabile (409: si disattivano).
+- [x] CMS: link Voucher riattivato; pulsante Deactivate/Activate per codice. Bug confermato e corretto:
+      "Protected" e "Difficulty" salvavano il valore vecchio (`saveTourData(updated)`).
+- [x] Blocco versioni: `AppVersionMiddleware` su Tours/Vouchers controller; spento finché le variabili
+      `MIN_APP_VERSION_*` sono vuote.
+- [x] Test: 44/44 end-to-end su API locale (incl. 5 riscatti simultanei di un codice da 3 usi → 3 ok,
+      2 rifiutati; accesso scaduto → 403 → nuovo codice → 200); 6/6 test unitari del middleware;
+      426 verificato sulle rotte reali con le variabili impostate. `app.controller.spec.ts` fallisce
+      già prima di queste modifiche (dipendenza mancante nel test, file non toccati).
+
+## Fase 1b — Durata per lotto (variazione 29 Nov)
+- [x] Migrazione `20261129120000_voucher_batch_permanent_access`: `voucher_batches.permanent_access`
+      (default false = 48 ore, come oggi). Applicata in locale; `migrate diff` = vuoto.
+- [x] `CreateVoucherBatchDto.permanentAccess` (facoltativo, default false) salvato sul lotto.
+- [x] Riscatto: lotto "per sempre" → accesso senza scadenza; altrimenti 48 ore. Un accesso di 48 ore ancora
+      attivo non blocca un codice "per sempre" (chi prova con un omaggio e poi compra). Accesso già
+      permanente → resta 409 "hai già accesso".
+- [x] CMS: scelta "Access Duration" nel modulo del nuovo lotto; durata visibile nella lista e nel dettaglio.
+- [x] Test in locale: 20/20 API (incl. omaggio → per sempre sostituisce, per sempre → omaggio 409, valore
+      non booleano → 400, app senza header invariate); 6/6 test unitari del blocco versioni; `tsc` pulito
+      su backend e CMS; CMS nel browser: lotto "Forever" creato dal modulo → `permanent_access = true` →
+      riscatto con `expiresAt: null`.
+
+## Pubblicazione Fase 0 + 1 + 1b (29 Nov)
+- [x] Indice git ricostruito (`git read-tree HEAD`, solo indice: 496 file, nessun file toccato).
+- [ ] Commit sul ramo (solo i file di questo lavoro + i file di iOS 1.7.1 rimasti fuori dal commit).
+- [ ] Merge su `main` + push → Render (backend + migrazione) e Vercel (CMS) si pubblicano da soli.
+- [ ] Verifica in produzione: `/admin/*` senza login → 401; app attuali funzionano (`GET /tours`, dettaglio).
+
+### Note per il deploy (Fase 3, non ancora fatto, niente commit)
+- Ordine: backend (Render applica la migrazione nel build) → CMS. Il CMS attuale funziona già col nuovo
+  backend (invia il token); il nuovo CMS col vecchio backend darebbe 404 sui voucher.
+- Dopo il deploy chi usa il CMS potrebbe dover rifare il login (token CMS valido 24h, prima non controllato).
+- Il backend nuovo non cambia nulla per le app installate finché i tour non sono protetti e
+  `MIN_APP_VERSION_*` non sono impostate. La Fase 0 si può quindi pubblicare subito.
+
+## Fase 2 — App (Android 1.2.0 / vc27, iOS 1.8 / build 18)
+- [ ] ID di installazione casuale salvato sul telefono (separato dall'ID analytics).
+- [ ] Header su ogni chiamata API: `X-Device-Id`, `X-App-Version`, `X-Platform`
+      (Android: interceptor in `ApiClient.kt`; iOS: `URLRequest` in `APIService.swift`, niente retry su 426).
+- [ ] Risposta 426 → schermata bloccante "Aggiorna l'app" con pulsante allo store.
+- [ ] Dettaglio tour protetto senza accesso: al posto di "Avvia tour" → "Tour a pagamento" + campo
+      "Hai un codice?" → riscatto → ricarica. Con accesso a tempo: "Accesso valido fino a …"; con accesso
+      permanente (`accessExpiresAt` vuoto): "Tour sbloccato".
+      Messaggi d'errore chiari (non valido / scaduto / esaurito). Testi in it/en/fr.
+- [ ] iOS Impostazioni: versione reale invece di "1.0.0" fisso.
+- [ ] Prova completa su emulatore/simulatore con analytics disattivati (vedi memoria analytics).
+
+## Fase 3 — Rilascio prima versione
+- [ ] Deploy backend (prima delle app). Lotto "REVIEW" con codice di prova per Apple/Google.
+- [ ] Upload Android + iOS (con il tuo OK), note per la revisione: codici per gruppi/scuole/partner.
+- [ ] Quando entrambe sono live: tu segni i 3 tour come protetti nel CMS; io imposto le versioni minime
+      su Render → le versioni vecchie smettono di funzionare.
+- Vendita con PayPal/Satispay: incasso → CMS crea lotto → CSV → invio codice al cliente.
+
+## Fase 4 — Acquisto in-app (seconda versione, piano dettagliato prima di iniziare)
+- Tu: contratto app a pagamento Apple + banca/fisco, Small Business Program, stato "trader" (DSA);
+  profilo pagamenti Google; partita IVA/commercialista.
+- Prodotti (variazione 29 Nov: acquisto = per sempre): Apple "acquisto non consumabile", Google "prodotto
+  singolo non consumabile", uno per tour (4,99 / 7,99 / 7,99); campo `storeProductId` sul tour nel CMS.
+- Backend: verifica acquisti Apple (JWS) e Google (Play Developer API), accesso permanente (`source: purchase`).
+- App: Play Billing (Android), StoreKit 2 + "Ripristina acquisti" (iOS).
+
+## Limiti noti
+- Le versioni già installate non possono mostrare "aggiorna": vedranno un errore di caricamento (la
+  maggior parte dei telefoni si aggiorna da sola).
+- Senza login l'accesso dei codici è legato al telefono: chi disinstalla perde l'accesso del codice, anche
+  di un codice "per sempre" venduto con PayPal (serve un codice nuovo dal CMS). L'acquisto in-app invece si
+  ripristina dallo store.
+- Se `PUBLIC_R2_URL` è impostata, i file audio hanno URL pubblici permanenti (rischio basso, da sapere).
+
+---
+
+# iOS 1.7.1: better "Novità" text + Italian store description (26 Oct 2026)
+
+## Why
+1.7 went live with "Novità" text that publicly described the bug; the store description was still in
+English on an Italian-only listing. Apple doesn't allow editing either on a live version → new
+version with the same code.
+
+## Plan (user approved: proposed text, publish now as 1.7.1, translate the description)
+- [x] `project.pbxproj` → 1.7.1 (17); archive → ARCHIVE SUCCEEDED (1.7.1 / 17).
+- [x] `release-notes/it.txt`: «Esperienza di ascolto migliorata: ogni traccia parte quando raggiungi il
+      suo punto del percorso, fino all'ultimo. Miglioramenti alla stabilità.»
+- [x] `store-description/it.txt` (new, optional per locale) + `submit-for-review.py` also sets the
+      description when that file exists.
+- [x] Upload 1.7.1 (17) → "Upload succeeded"; VALID after ~12 min; dry run showed both texts.
+- [x] User OK on the Italian description → `--submit`: "created App Store version 1.7.1
+      (release: AFTER_APPROVAL), attached build 17, set whatsNew + description [it], submitted for
+      review: state WAITING_FOR_REVIEW" (26 Oct 2026).
+- [x] Commit + push.
+
+---
+
 # Automated iOS App Store review submission
 
 ## State (read-only API check, 24 Oct 2026)
