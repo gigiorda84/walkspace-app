@@ -11,6 +11,12 @@ struct TourDetailView: View {
     @State private var isLoadingPoints = false
     @State private var pointsErrorMessage: String?
     @State private var fullTourDetails: Tour?
+    // Protected tours: access state from the backend (nil until the detail has loaded)
+    @State private var hasAccess: Bool?
+    @State private var accessExpiresAt: String?
+    @State private var redeemCode = ""
+    @State private var isRedeeming = false
+    @State private var redeemError: RedeemError?
 
     private var strings: LocalizedStrings { LocalizedStrings.shared }
 
@@ -115,27 +121,44 @@ struct TourDetailView: View {
 
                     // Bottom play button anchored to bottom
                     VStack {
-                        Button(action: {
-                            showSetupSheet = true
-                        }) {
-                            HStack {
-                                Image(systemName: "play.fill")
-                                    .font(.title2)
-                                Text(strings.startTour)
-                                    .font(.headline)
-                                    .fontWeight(.semibold)
-                            }
-                            .foregroundColor(.white)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 56)
-                            .background(
-                                tourPoints.isEmpty ? Color.brandMuted : Color.brandYellow
+                        if hasAccess == false {
+                            RedeemCodeView(
+                                code: $redeemCode,
+                                isRedeeming: isRedeeming,
+                                error: redeemError,
+                                onCodeChange: { redeemError = nil },
+                                onRedeem: redeem
                             )
-                            .clipShape(Capsule())
+                            .padding(.horizontal, 20)
+                            .padding(.bottom, 16)
+                        } else {
+                            if tour.isProtected && hasAccess == true {
+                                Text(accessLabel)
+                                    .font(.footnote)
+                                    .foregroundColor(.brandCream)
+                            }
+                            Button(action: {
+                                showSetupSheet = true
+                            }) {
+                                HStack {
+                                    Image(systemName: "play.fill")
+                                        .font(.title2)
+                                    Text(strings.startTour)
+                                        .font(.headline)
+                                        .fontWeight(.semibold)
+                                }
+                                .foregroundColor(.white)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 56)
+                                .background(
+                                    tourPoints.isEmpty ? Color.brandMuted : Color.brandYellow
+                                )
+                                .clipShape(Capsule())
+                            }
+                            .disabled(tourPoints.isEmpty)
+                            .padding(.horizontal, 20)
+                            .padding(.bottom, 16)
                         }
-                        .disabled(tourPoints.isEmpty)
-                        .padding(.horizontal, 20)
-                        .padding(.bottom, 16)
                     }
                     .background(
                         LinearGradient(
@@ -225,6 +248,39 @@ struct TourDetailView: View {
                 points: updatedTour.points,
                 isDownloaded: detailResponse.downloadInfo.isDownloaded
             )
+            self.hasAccess = !detailResponse.isProtected || detailResponse.hasAccess
+            self.accessExpiresAt = detailResponse.accessExpiresAt
+        }
+    }
+
+    /// "Access valid until …" for a timed unlock, "Tour unlocked" when it never expires
+    private var accessLabel: String {
+        guard let iso = accessExpiresAt else { return strings.tourUnlocked }
+        let parser = ISO8601DateFormatter()
+        parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        guard let date = parser.date(from: iso) else { return strings.tourUnlocked }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: preferencesManager.preferredLanguage)
+        formatter.dateStyle = .short
+        formatter.timeStyle = .short
+        return strings.accessUntil(formatter.string(from: date))
+    }
+
+    private func redeem() {
+        guard !redeemCode.trimmingCharacters(in: .whitespaces).isEmpty, !isRedeeming else { return }
+        isRedeeming = true
+        redeemError = nil
+        Task { @MainActor in
+            do {
+                _ = try await APIService.shared.redeemVoucher(code: redeemCode, tourId: tour.id)
+                await loadFullTourDetails()
+                await loadTourPoints()
+            } catch let error as RedeemError {
+                redeemError = error
+            } catch {
+                redeemError = .network
+            }
+            isRedeeming = false
         }
     }
 
@@ -313,6 +369,91 @@ struct InfoBadge: View {
             RoundedRectangle(cornerRadius: 8)
                 .stroke(Color.brandBorderPurple, lineWidth: 1)
         )
+    }
+}
+
+/// Shown instead of "Start Tour" on a protected tour this install hasn't unlocked yet
+struct RedeemCodeView: View {
+    @Binding var code: String
+    let isRedeeming: Bool
+    let error: RedeemError?
+    let onCodeChange: () -> Void
+    let onRedeem: () -> Void
+
+    private var strings: LocalizedStrings { LocalizedStrings.shared }
+
+    private var errorText: String? {
+        switch error {
+        case .invalid: return strings.redeemErrorInvalid
+        case .expired: return strings.redeemErrorExpired
+        case .usedUp: return strings.redeemErrorUsedUp
+        case .otherTour: return strings.redeemErrorOtherTour
+        case .alreadyUnlocked: return strings.redeemErrorAlready
+        case .network: return strings.redeemErrorNetwork
+        case nil: return nil
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "lock.fill")
+                    .foregroundColor(.brandYellow)
+                Text(strings.paidTourTitle)
+                    .font(.headline)
+                    .foregroundColor(.brandCream)
+            }
+            Text(strings.paidTourMessage)
+                .font(.footnote)
+                .foregroundColor(.brandCream)
+                .multilineTextAlignment(.center)
+
+            HStack(spacing: 8) {
+                // Own placeholder: the system one is unreadable on the dark background
+                TextField("", text: $code)
+                    .background(alignment: .leading) {
+                        if code.isEmpty {
+                            Text(strings.redeemCodeHint)
+                                .foregroundColor(.brandCream.opacity(0.6))
+                        }
+                    }
+                    .onChange(of: code) { _ in onCodeChange() }
+                    .textInputAutocapitalization(.characters)
+                    .disableAutocorrection(true)
+                    .submitLabel(.done)
+                    .onSubmit(onRedeem)
+                    .foregroundColor(.brandCream)
+                    .padding(.horizontal, 16)
+                    .frame(height: 56)
+                    .overlay(
+                        Capsule().stroke(error == nil ? Color.brandCream.opacity(0.5) : Color.red, lineWidth: 1)
+                    )
+
+                Button(action: onRedeem) {
+                    Group {
+                        if isRedeeming {
+                            ProgressView()
+                        } else {
+                            Text(strings.redeemCodeButton)
+                                .fontWeight(.semibold)
+                        }
+                    }
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 20)
+                    .frame(height: 56)
+                    .background(code.isEmpty ? Color.brandMuted : Color.brandYellow)
+                    .clipShape(Capsule())
+                }
+                .disabled(code.isEmpty || isRedeeming)
+            }
+
+            if let errorText = errorText {
+                Text(errorText)
+                    .font(.footnote)
+                    .foregroundColor(.red)
+                    .multilineTextAlignment(.center)
+            }
+        }
     }
 }
 

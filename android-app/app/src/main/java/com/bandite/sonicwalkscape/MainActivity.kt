@@ -8,10 +8,14 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.lifecycleScope
+import com.bandite.sonicwalkscape.data.api.ApiClient
 import com.bandite.sonicwalkscape.services.UserPreferencesManager
+import com.bandite.sonicwalkscape.ui.UpdateRequiredScreen
 import com.bandite.sonicwalkscape.ui.navigation.NavGraph
 import com.bandite.sonicwalkscape.ui.theme.SonicWalkscapeTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -46,7 +50,12 @@ class MainActivity : AppCompatActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    NavGraph()
+                    val updateRequired by ApiClient.updateRequired.collectAsState()
+                    if (updateRequired) {
+                        UpdateRequiredScreen()
+                    } else {
+                        NavGraph()
+                    }
                 }
             }
         }

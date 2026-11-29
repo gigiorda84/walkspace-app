@@ -31,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -64,6 +65,10 @@ fun TourDetailScreen(
     val downloadProgress by viewModel.downloadProgress.collectAsState()
     val downloadError by viewModel.downloadError.collectAsState()
     val preferredLanguage by viewModel.preferredLanguage.collectAsState(initial = "en")
+    val hasAccess by viewModel.hasAccess.collectAsState()
+    val accessExpiresAt by viewModel.accessExpiresAt.collectAsState()
+    val isRedeeming by viewModel.isRedeeming.collectAsState()
+    val redeemError by viewModel.redeemError.collectAsState()
 
     var showSetupSheet by remember { mutableStateOf(false) }
     var showPermissionDeniedDialog by remember { mutableStateOf(false) }
@@ -349,6 +354,7 @@ fun TourDetailScreen(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
+                            .imePadding() // keep the code field above the keyboard
                     ) {
                         // Gradient fade
                         Box(
@@ -373,28 +379,52 @@ fun TourDetailScreen(
                                 .navigationBarsPadding()
                                 .padding(horizontal = 20.dp, vertical = 16.dp)
                         ) {
-                            Button(
-                                onClick = { onStartTourClick() },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(56.dp),
-                                shape = RoundedCornerShape(50),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = BrandYellow
+                            if (!hasAccess) {
+                                RedeemCodeBox(
+                                    isRedeeming = isRedeeming,
+                                    error = redeemError,
+                                    onCodeChange = { viewModel.clearRedeemError() },
+                                    onRedeem = { code -> viewModel.redeemCode(tourId, code) }
                                 )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.PlayArrow,
-                                    contentDescription = null,
-                                    tint = BrandPurple
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = stringResource(R.string.start_tour),
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = BrandPurple
-                                )
+                            } else {
+                                Column {
+                                    if (currentTour.isProtected) {
+                                        Text(
+                                            text = accessExpiresAt?.let { formatAccessDate(it) }
+                                                ?.let { stringResource(R.string.access_until, it) }
+                                                ?: stringResource(R.string.tour_unlocked),
+                                            fontSize = 13.sp,
+                                            color = BrandCream,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(bottom = 8.dp),
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                    Button(
+                                        onClick = { onStartTourClick() },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(56.dp),
+                                        shape = RoundedCornerShape(50),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = BrandYellow
+                                        )
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.PlayArrow,
+                                            contentDescription = null,
+                                            tint = BrandPurple
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = stringResource(R.string.start_tour),
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = BrandPurple
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

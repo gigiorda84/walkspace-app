@@ -67,6 +67,27 @@ class LocalizedStrings {
 
     var startTour: String { localized("Start Tour", "Inizia Tour", "Commencer") }
 
+    // MARK: - Paid tours / codes
+
+    var paidTourTitle: String { localized("Paid tour", "Tour a pagamento", "Visite payante") }
+    var paidTourMessage: String { localized("Enter the code you received to unlock this tour.", "Inserisci il codice che hai ricevuto per sbloccare il tour.", "Saisissez le code que vous avez reçu pour débloquer cette visite.") }
+    var redeemCodeHint: String { localized("Have a code?", "Hai un codice?", "Vous avez un code ?") }
+    var redeemCodeButton: String { localized("Unlock", "Sblocca", "Débloquer") }
+    func accessUntil(_ date: String) -> String { localized("Access valid until \(date)", "Accesso valido fino a \(date)", "Accès valable jusqu'au \(date)") }
+    var tourUnlocked: String { localized("Tour unlocked", "Tour sbloccato", "Visite débloquée") }
+    var redeemErrorInvalid: String { localized("Invalid code", "Codice non valido", "Code non valide") }
+    var redeemErrorExpired: String { localized("This code has expired", "Questo codice è scaduto", "Ce code a expiré") }
+    var redeemErrorUsedUp: String { localized("This code has already been used", "Questo codice è già stato usato", "Ce code a déjà été utilisé") }
+    var redeemErrorOtherTour: String { localized("This code is for another tour", "Questo codice è per un altro tour", "Ce code est pour une autre visite") }
+    var redeemErrorAlready: String { localized("You already have access to this tour", "Hai già accesso a questo tour", "Vous avez déjà accès à cette visite") }
+    var redeemErrorNetwork: String { localized("No connection, please try again", "Connessione assente, riprova", "Pas de connexion, réessayez") }
+
+    // MARK: - Update required
+
+    var updateRequiredTitle: String { localized("Update required", "Aggiornamento necessario", "Mise à jour nécessaire") }
+    var updateRequiredMessage: String { localized("A new version of the app is available. Update it to keep listening to the tours.", "È disponibile una nuova versione dell'app. Aggiornala per continuare ad ascoltare i tour.", "Une nouvelle version de l'application est disponible. Mettez-la à jour pour continuer à écouter les visites.") }
+    var updateButton: String { localized("Update", "Aggiorna", "Mettre à jour") }
+
     // MARK: - Difficulty Levels
 
     var difficultyEasy: String { localized("Easy", "Facile", "Facile") }

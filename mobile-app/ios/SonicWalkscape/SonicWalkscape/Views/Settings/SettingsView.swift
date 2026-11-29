@@ -78,10 +78,10 @@ struct SettingsView: View {
                             SectionHeader(title: strings.aboutSection)
 
                             VStack(spacing: 0) {
-                                InfoRow(title: strings.version, value: "1.0.0")
+                                InfoRow(title: strings.version, value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "-")
                                 Divider()
                                     .background(Color.brandBorderPurple)
-                                InfoRow(title: strings.build, value: "1")
+                                InfoRow(title: strings.build, value: Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "-")
                             }
                             .background(Color.brandSurfacePurple)
                             .cornerRadius(12)

@@ -3,6 +3,7 @@ package com.bandite.sonicwalkscape.ui.tourdetail
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bandite.sonicwalkscape.data.api.ApiService
+import com.bandite.sonicwalkscape.data.api.VoucherRequest
 import com.bandite.sonicwalkscape.data.models.Tour
 import com.bandite.sonicwalkscape.data.models.TourPoint
 import com.bandite.sonicwalkscape.services.AnalyticsService
@@ -45,7 +46,23 @@ class TourDetailViewModel @Inject constructor(
 
     val preferredLanguage: Flow<String> = userPreferencesManager.preferredLanguage
 
+    // Protected tours: access state from the backend (accessExpiresAt null = forever)
+    private val _hasAccess = MutableStateFlow(true)
+    val hasAccess: StateFlow<Boolean> = _hasAccess.asStateFlow()
+
+    private val _accessExpiresAt = MutableStateFlow<String?>(null)
+    val accessExpiresAt: StateFlow<String?> = _accessExpiresAt.asStateFlow()
+
+    private val _isRedeeming = MutableStateFlow(false)
+    val isRedeeming: StateFlow<Boolean> = _isRedeeming.asStateFlow()
+
+    private val _redeemError = MutableStateFlow<RedeemError?>(null)
+    val redeemError: StateFlow<RedeemError?> = _redeemError.asStateFlow()
+
+    private var lastLanguages: List<String> = emptyList()
+
     fun loadTour(tourId: String, availableLanguages: List<String> = emptyList()) {
+        lastLanguages = availableLanguages
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
@@ -96,6 +113,8 @@ class TourDetailViewModel @Inject constructor(
 
                         _tour.value = tour
                         _isDownloaded.value = tour.isDownloaded
+                        _hasAccess.value = !detail.isProtected || detail.hasAccess == true
+                        _accessExpiresAt.value = detail.accessExpiresAt
 
                         analyticsService.trackTourViewed(tourId)
                         DebugLogger.d("Loaded tour: ${tour.getDisplayTitle(language)}")
@@ -134,6 +153,38 @@ class TourDetailViewModel @Inject constructor(
         }
     }
 
+    fun redeemCode(tourId: String, code: String) {
+        if (code.isBlank() || _isRedeeming.value) return
+        viewModelScope.launch {
+            _isRedeeming.value = true
+            _redeemError.value = null
+            try {
+                val response = apiService.validateVoucher(VoucherRequest(code.trim(), tourId))
+                if (response.isSuccessful) {
+                    loadTour(tourId, lastLanguages)
+                } else {
+                    val message = response.errorBody()?.string().orEmpty()
+                    _redeemError.value = when {
+                        response.code() == 409 -> RedeemError.ALREADY_UNLOCKED
+                        message.contains("expired") -> RedeemError.EXPIRED
+                        message.contains("maximum usage") -> RedeemError.USED_UP
+                        message.contains("different tour") -> RedeemError.OTHER_TOUR
+                        else -> RedeemError.INVALID
+                    }
+                }
+            } catch (e: Exception) {
+                DebugLogger.e("Failed to redeem code", e)
+                _redeemError.value = RedeemError.NETWORK
+            } finally {
+                _isRedeeming.value = false
+            }
+        }
+    }
+
+    fun clearRedeemError() {
+        _redeemError.value = null
+    }
+
     fun clearDownloadError() {
         _downloadError.value = null
     }
@@ -148,3 +199,5 @@ class TourDetailViewModel @Inject constructor(
         }
     }
 }
+
+enum class RedeemError { INVALID, EXPIRED, USED_UP, OTHER_TOUR, ALREADY_UNLOCKED, NETWORK }

@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import Network
 
@@ -11,6 +12,7 @@ enum APIError: Error, LocalizedError {
     case serverError(Int)
     case notFound
     case forbidden
+    case updateRequired
 
     var errorDescription: String? {
         switch self {
@@ -32,8 +34,22 @@ enum APIError: Error, LocalizedError {
             return "Resource not found"
         case .forbidden:
             return "Access denied. This tour may require a voucher."
+        case .updateRequired:
+            return "Please update the app to continue."
         }
     }
+}
+
+/// Set when the backend answers 426: this app version is too old and must be updated
+final class AppUpdateState: ObservableObject {
+    static let shared = AppUpdateState()
+    @Published var updateRequired = false
+    private init() {}
+}
+
+/// Why a code could not be redeemed (shown to the user)
+enum RedeemError: Error {
+    case invalid, expired, usedUp, otherTour, alreadyUnlocked, network
 }
 
 class APIService {
@@ -49,6 +65,69 @@ class APIService {
         config.timeoutIntervalForResource = 60.0
         config.waitsForConnectivity = true
         self.session = URLSession(configuration: config)
+    }
+
+    /// Random ID of this installation: unlocked tours are tied to it (the app has no login).
+    /// Kept apart from the analytics ID so turning analytics off never loses an unlocked tour.
+    private let deviceId: String = {
+        let key = "installDeviceId"
+        if let existing = UserDefaults.standard.string(forKey: key) { return existing }
+        let id = UUID().uuidString
+        UserDefaults.standard.set(id, forKey: key)
+        return id
+    }()
+
+    private func makeRequest(url: URL) -> URLRequest {
+        var request = URLRequest(url: url)
+        request.setValue(deviceId, forHTTPHeaderField: "X-Device-Id")
+        request.setValue(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0",
+                         forHTTPHeaderField: "X-App-Version")
+        request.setValue("ios", forHTTPHeaderField: "X-Platform")
+        return request
+    }
+
+    private func markUpdateRequired() async {
+        await MainActor.run { AppUpdateState.shared.updateRequired = true }
+    }
+
+    /// Redeem a code for a protected tour. Returns the access end ("nil" = unlocked forever).
+    func redeemVoucher(code: String, tourId: String) async throws -> String? {
+        guard let url = URL(string: "\(Constants.API.fullURL)/vouchers/validate") else {
+            throw RedeemError.network
+        }
+        var request = makeRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: [
+            "code": code.trimmingCharacters(in: .whitespacesAndNewlines),
+            "tourId": tourId,
+        ])
+
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch {
+            throw RedeemError.network
+        }
+        guard let status = (response as? HTTPURLResponse)?.statusCode else { throw RedeemError.network }
+
+        let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        switch status {
+        case 200...299:
+            return body?["expiresAt"] as? String
+        case 426:
+            await markUpdateRequired()
+            throw RedeemError.network
+        case 409:
+            throw RedeemError.alreadyUnlocked
+        default:
+            let message = body?["message"] as? String ?? ""
+            if message.contains("expired") { throw RedeemError.expired }
+            if message.contains("maximum usage") { throw RedeemError.usedUp }
+            if message.contains("different tour") { throw RedeemError.otherTour }
+            throw RedeemError.invalid
+        }
     }
 
     func fetchTours() async throws -> [Tour] {
@@ -76,7 +155,7 @@ class APIService {
 
         for attempt in 0..<retries {
             do {
-                let (data, response) = try await session.data(from: url)
+                let (data, response) = try await session.data(for: makeRequest(url: url))
 
                 guard let httpResponse = response as? HTTPURLResponse else {
                     throw APIError.invalidResponse
@@ -92,6 +171,9 @@ class APIService {
                     throw APIError.forbidden
                 case 404:
                     throw APIError.notFound
+                case 426:
+                    await markUpdateRequired()
+                    throw APIError.updateRequired
                 case 500...599:
                     throw APIError.serverError(httpResponse.statusCode)
                 default:
@@ -104,6 +186,7 @@ class APIService {
                 // Don't retry on client errors (403, 404)
                 if case .forbidden = error { throw error }
                 if case .notFound = error { throw error }
+                if case .updateRequired = error { throw error }
                 lastError = error
             } catch let urlError as URLError {
                 // Check for specific network errors
@@ -157,7 +240,7 @@ class APIService {
             throw APIError.invalidURL
         }
 
-        var request = URLRequest(url: url)
+        var request = makeRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
 

@@ -140,6 +140,7 @@ struct DiscoveryView: View {
             }
         }
         .navigationViewStyle(StackNavigationViewStyle())
+        .updateRequiredOverlay()
         .onAppear {
             if tours.isEmpty {
                 loadTours()

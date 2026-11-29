@@ -145,4 +145,22 @@
     <string name="credits">Credits</string>
     <string name="developed_by">Developed by BANDITE Artivism</string>
     <string name="get_in_touch">Get in touch if you want to use this app for your project</string>
+    <!-- Paid tours / codes -->
+    <string name="paid_tour_title">Paid tour</string>
+    <string name="paid_tour_message">Enter the code you received to unlock this tour.</string>
+    <string name="redeem_code_hint">Have a code?</string>
+    <string name="redeem_code_button">Unlock</string>
+    <string name="access_until">Access valid until %1$s</string>
+    <string name="tour_unlocked">Tour unlocked</string>
+    <string name="redeem_error_invalid">Invalid code</string>
+    <string name="redeem_error_expired">This code has expired</string>
+    <string name="redeem_error_used_up">This code has already been used</string>
+    <string name="redeem_error_other_tour">This code is for another tour</string>
+    <string name="redeem_error_already">You already have access to this tour</string>
+    <string name="redeem_error_network">No connection, please try again</string>
+
+    <!-- Update required -->
+    <string name="update_required_title">Update required</string>
+    <string name="update_required_message">A new version of the app is available. Update it to keep listening to the tours.</string>
+    <string name="update_button">Update</string>
 </resources>

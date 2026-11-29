@@ -20,7 +20,10 @@ data class TourDetailResponse(
     val startingPoint: StartingPoint?,
     val routePolyline: String?,
     val downloadInfo: DownloadInfo?,
-    val points: List<TourPoint> = emptyList()
+    val points: List<TourPoint> = emptyList(),
+    // Protected tours: whether this install has unlocked it, and until when (null = forever)
+    val hasAccess: Boolean? = null,
+    val accessExpiresAt: String? = null
 ) {
     data class StartingPoint(
         val lat: Double,

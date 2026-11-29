@@ -144,4 +144,22 @@
     <string name="credits">Crediti</string>
     <string name="developed_by">Sviluppato da BANDITE Artivism</string>
     <string name="get_in_touch">Contattaci se vuoi usare questa app per il tuo progetto</string>
+    <!-- Paid tours / codes -->
+    <string name="paid_tour_title">Tour a pagamento</string>
+    <string name="paid_tour_message">Inserisci il codice che hai ricevuto per sbloccare il tour.</string>
+    <string name="redeem_code_hint">Hai un codice?</string>
+    <string name="redeem_code_button">Sblocca</string>
+    <string name="access_until">Accesso valido fino a %1$s</string>
+    <string name="tour_unlocked">Tour sbloccato</string>
+    <string name="redeem_error_invalid">Codice non valido</string>
+    <string name="redeem_error_expired">Questo codice è scaduto</string>
+    <string name="redeem_error_used_up">Questo codice è già stato usato</string>
+    <string name="redeem_error_other_tour">Questo codice è per un altro tour</string>
+    <string name="redeem_error_already">Hai già accesso a questo tour</string>
+    <string name="redeem_error_network">Connessione assente, riprova</string>
+
+    <!-- Update required -->
+    <string name="update_required_title">Aggiornamento necessario</string>
+    <string name="update_required_message">È disponibile una nuova versione dell\'app. Aggiornala per continuare ad ascoltare i tour.</string>
+    <string name="update_button">Aggiorna</string>
 </resources>

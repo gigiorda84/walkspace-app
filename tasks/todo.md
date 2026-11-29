@@ -68,9 +68,12 @@
 
 ## Pubblicazione Fase 0 + 1 + 1b (29 Nov)
 - [x] Indice git ricostruito (`git read-tree HEAD`, solo indice: 496 file, nessun file toccato).
-- [ ] Commit sul ramo (solo i file di questo lavoro + i file di iOS 1.7.1 rimasti fuori dal commit).
-- [ ] Merge su `main` + push → Render (backend + migrazione) e Vercel (CMS) si pubblicano da soli.
-- [ ] Verifica in produzione: `/admin/*` senza login → 401; app attuali funzionano (`GET /tours`, dettaglio).
+- [x] Commit sul ramo: `b8a6aaf` (iOS 1.7.1, file rimasti fuori dal commit del 26 Ott), `c53215e` (Fase 0+1+1b).
+- [x] Merge di `origin/main` (nessun file cambiato) + push `main` 8756ba3 → a270e76 (29 Nov, 22:51 UTC).
+- [x] Render: alle 22:53 `/admin/tours` senza login 200 → **401**, `/admin/voucher-batches` 404 → 401,
+      `GET /feedback` → 401; dettaglio tour con `accessExpiresAt`; manifest dei tour gratuiti → 200.
+- [x] Vercel: deploy Production di `a270e76` "Deployment has completed" (22:52 UTC). Il sito è dietro il login
+      Vercel, quindi contenuto non verificabile da qui; al primo accesso il CMS chiede di rifare il login.
 
 ### Note per il deploy (Fase 3, non ancora fatto, niente commit)
 - Ordine: backend (Render applica la migrazione nel build) → CMS. Il CMS attuale funziona già col nuovo
@@ -80,16 +83,40 @@
   `MIN_APP_VERSION_*` non sono impostate. La Fase 0 si può quindi pubblicare subito.
 
 ## Fase 2 — App (Android 1.2.0 / vc27, iOS 1.8 / build 18)
-- [ ] ID di installazione casuale salvato sul telefono (separato dall'ID analytics).
-- [ ] Header su ogni chiamata API: `X-Device-Id`, `X-App-Version`, `X-Platform`
+- [x] ID di installazione casuale salvato sul telefono (separato dall'ID analytics).
+- [x] Header su ogni chiamata API: `X-Device-Id`, `X-App-Version`, `X-Platform`
       (Android: interceptor in `ApiClient.kt`; iOS: `URLRequest` in `APIService.swift`, niente retry su 426).
-- [ ] Risposta 426 → schermata bloccante "Aggiorna l'app" con pulsante allo store.
-- [ ] Dettaglio tour protetto senza accesso: al posto di "Avvia tour" → "Tour a pagamento" + campo
+- [x] Risposta 426 → schermata bloccante "Aggiorna l'app" con pulsante allo store.
+- [x] Dettaglio tour protetto senza accesso: al posto di "Avvia tour" → "Tour a pagamento" + campo
       "Hai un codice?" → riscatto → ricarica. Con accesso a tempo: "Accesso valido fino a …"; con accesso
       permanente (`accessExpiresAt` vuoto): "Tour sbloccato".
       Messaggi d'errore chiari (non valido / scaduto / esaurito). Testi in it/en/fr.
-- [ ] iOS Impostazioni: versione reale invece di "1.0.0" fisso.
-- [ ] Prova completa su emulatore/simulatore con analytics disattivati (vedi memoria analytics).
+- [x] iOS Impostazioni: versione reale invece di "1.0.0" fisso.
+- [x] Prova completa su emulatore/simulatore contro il backend locale (analytics finiti nel DB locale,
+      nessun evento in produzione). Dettagli nella revisione qui sotto.
+
+### Revisione Fase 2 (30 Nov 2026)
+- **Android 1.2.0 / vc27** (11 file + 2 nuovi): `ApiClient` (ID installazione in `sonic_walkscape_device`,
+  header, 426 → `updateRequired`), `SonicWalkscapeApp` (init prima di Hilt), `MainActivity` (schermata
+  `UpdateRequiredScreen` al posto della navigazione), `TourDetailResponse` (`hasAccess`, `accessExpiresAt`),
+  `VoucherResponse` allineata al backend, `TourDetailViewModel` (stato accesso + `redeemCode` + `RedeemError`),
+  `TourDetailScreen` (riquadro codice o "Avvia tour" + riga accesso, `imePadding`), nuovo `RedeemCodeBox.kt`,
+  stringhe it/en/fr.
+- **iOS 1.8 / 18** (8 file + 1 nuovo): `APIService` (ID installazione `installDeviceId`, header, 426 →
+  `AppUpdateState`, `redeemVoucher`), `TourDetailResponse.accessExpiresAt`, `TourDetailView` (stato accesso,
+  `RedeemCodeView`), nuovo `Views/Components/UpdateRequiredView.swift` (overlay su Welcome e Discovery,
+  link App Store id6757606425), `SettingsView` (versione e build reali), `LocalizedStrings`, versione 1.8 (18).
+- **Prove** (build di debug puntate per pochi minuti al backend locale; `Constants`/manifest ripristinati e
+  verificati con `git status`): Android ed iOS → codice di un altro tour ("per un altro tour"), codice
+  sbagliato ("non valido", sparisce modificando il testo), codice omaggio in minuscolo → "Accesso valido fino
+  a +48h" + Avvia tour, codice venduto → "Tour sbloccato", nuova installazione → di nuovo bloccato, backend
+  con `MIN_APP_VERSION_*=9.9` → schermata "Aggiornamento necessario". Su iOS anche omaggio → venduto
+  (sostituisce). Testi verificati in it ed en.
+- **Corretti durante le prove**: la tastiera copriva il campo (Android `imePadding`, chiusura tastiera
+  all'invio); la conversione in maiuscolo durante la digitazione perdeva caratteri (tolta: la tastiera
+  parte in maiuscolo e il backend ignora maiuscole/minuscole); segnaposto iOS illeggibile.
+- **Non fatto (scelta)**: con un accesso di 48 ore attivo il campo codice non è visibile, quindi un codice
+  "per sempre" si inserisce dopo la scadenza (il backend lo accetterebbe anche prima).
 
 ## Fase 3 — Rilascio prima versione
 - [ ] Deploy backend (prima delle app). Lotto "REVIEW" con codice di prova per Apple/Google.

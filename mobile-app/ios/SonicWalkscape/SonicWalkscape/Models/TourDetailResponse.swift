@@ -22,6 +22,7 @@ struct TourDetailResponse: Codable {
     let routePolyline: String?
     let downloadInfo: DownloadInfo
     let hasAccess: Bool
+    let accessExpiresAt: String?  // Protected tours: end of access, nil = forever
 
     struct StartingPoint: Codable {
         let lat: Double?

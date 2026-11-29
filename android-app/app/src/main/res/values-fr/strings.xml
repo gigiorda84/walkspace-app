@@ -144,4 +144,22 @@
     <string name="credits">Crédits</string>
     <string name="developed_by">Développé par BANDITE Artivism</string>
     <string name="get_in_touch">Contactez-nous si vous souhaitez utiliser cette app pour votre projet</string>
+    <!-- Paid tours / codes -->
+    <string name="paid_tour_title">Visite payante</string>
+    <string name="paid_tour_message">Saisissez le code que vous avez reçu pour débloquer cette visite.</string>
+    <string name="redeem_code_hint">Vous avez un code ?</string>
+    <string name="redeem_code_button">Débloquer</string>
+    <string name="access_until">Accès valable jusqu\'au %1$s</string>
+    <string name="tour_unlocked">Visite débloquée</string>
+    <string name="redeem_error_invalid">Code non valide</string>
+    <string name="redeem_error_expired">Ce code a expiré</string>
+    <string name="redeem_error_used_up">Ce code a déjà été utilisé</string>
+    <string name="redeem_error_other_tour">Ce code est pour une autre visite</string>
+    <string name="redeem_error_already">Vous avez déjà accès à cette visite</string>
+    <string name="redeem_error_network">Pas de connexion, réessayez</string>
+
+    <!-- Update required -->
+    <string name="update_required_title">Mise à jour nécessaire</string>
+    <string name="update_required_message">Une nouvelle version de l\'application est disponible. Mettez-la à jour pour continuer à écouter les visites.</string>
+    <string name="update_button">Mettre à jour</string>
 </resources>

@@ -109,10 +109,10 @@ data class VoucherRequest(
 )
 
 data class VoucherResponse(
-    val valid: Boolean,
-    val maxUses: Int? = null,
-    val usesSoFar: Int? = null,
-    val expiresAt: String? = null
+    val success: Boolean,
+    val message: String? = null,
+    val tourId: String? = null,
+    val expiresAt: String? = null // null = unlocked forever
 )
 
 data class AnalyticsRequest(

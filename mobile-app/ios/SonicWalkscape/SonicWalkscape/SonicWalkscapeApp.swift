@@ -33,6 +33,7 @@ struct SonicWalkscapeApp: App {
             WelcomeView()
                 .environmentObject(locationManager)
                 .environmentObject(audioManager)
+                .updateRequiredOverlay()
         }
     }
 }
