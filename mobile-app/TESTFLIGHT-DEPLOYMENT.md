@@ -209,7 +209,9 @@ mobile-app/ios/upload-to-app-store.sh mobile-app/ios/SonicWalkscape/build/SonicW
 
 **Submit for App Store review** (once the build is processed):
 1. Write the "What's New" text in `mobile-app/ios/release-notes/<locale>.txt` — one file per store
-   localization (today only `it`).
+   localization (today only `it`). Optional: `mobile-app/ios/store-description/<locale>.txt` also
+   replaces the store description. Both are locked once a version is live: changing them needs a
+   new version.
 2. Dry run (read-only — shows what it would do and the text it would publish):
    ```bash
    python3 -I mobile-app/ios/submit-for-review.py 1.7 16

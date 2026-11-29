@@ -6,7 +6,9 @@ Usage: python3 -I mobile-app/ios/submit-for-review.py <version> <build> [--submi
 
 With --submit: creates the App Store version if missing (released automatically after approval,
 like previous versions), attaches the build, sets "What's New" for every store localization from
-mobile-app/ios/release-notes/<locale>.txt, then creates and submits the review submission.
+mobile-app/ios/release-notes/<locale>.txt (and the store description from
+mobile-app/ios/store-description/<locale>.txt when that file exists), then creates and submits the
+review submission.
 Expedited Review has no API: request it at https://developer.apple.com/contact/app-store/?topic=expedite
 """
 import os
@@ -30,6 +32,14 @@ def release_notes(locale):
     if not text:
         raise SystemExit(f"Empty release notes: {path}")
     return text
+
+
+def store_description(locale):
+    """Optional: new store description for this locale (None = keep the current one)."""
+    path = os.path.join(HERE, "store-description", f"{locale}.txt")
+    if not os.path.exists(path):
+        return None
+    return open(path, encoding="utf-8").read().strip() or None
 
 
 def main():
@@ -71,6 +81,8 @@ def main():
     notes = {loc: release_notes(loc) for loc in locales}
     for loc, text in notes.items():
         print(f"What's New [{loc}]: {text}")
+        if store_description(loc):
+            print(f"Description [{loc}]: {store_description(loc)}")
 
     if not submit:
         print(f"\nDry run. With --submit this would: "
@@ -93,11 +105,12 @@ def main():
 
     for loc in call("GET", f"/appStoreVersions/{store_version['id']}/appStoreVersionLocalizations")["data"]:
         locale = loc["attributes"]["locale"]
-        text = notes.get(locale) or release_notes(locale)
+        attributes = {"whatsNew": notes.get(locale) or release_notes(locale)}
+        if store_description(locale):
+            attributes["description"] = store_description(locale)
         call("PATCH", f"/appStoreVersionLocalizations/{loc['id']}", {"data": {
-            "type": "appStoreVersionLocalizations", "id": loc["id"],
-            "attributes": {"whatsNew": text}}})
-        print(f"set What's New [{locale}]")
+            "type": "appStoreVersionLocalizations", "id": loc["id"], "attributes": attributes}})
+        print(f"set {' + '.join(attributes)} [{locale}]")
 
     pending = call("GET", "/reviewSubmissions", params={
         "filter[app]": app["id"], "filter[platform]": "IOS", "filter[state]": "READY_FOR_REVIEW"})["data"]
