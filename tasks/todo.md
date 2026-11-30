@@ -139,7 +139,11 @@
       certificato Let's Encrypt (CN=cms.bandite.eu, scade 28 Feb 2027, rinnovo automatico Vercel),
       preflight CORS → `access-control-allow-origin: https://cms.bandite.eu`, dalla pagina di login
       `fetch` all'API → 200 con 5 tour. Login vero non provato (servono le credenziali dell'utente).
-- [ ] Note per la revisione: codici per gruppi/scuole/partner.
+- [x] Lotto REVIEW creato nel CMS di produzione (30 Nov 2026, con login dell'utente): "REVIEW – App Store /
+      Google Play", tour PRESENTI MAI ASSENTI, 1 codice di gruppo `REVIEW-…` (50 usi, 48 ore, riscattabile
+      fino al 31/12/2027). Il codice si legge nel CMS → Vouchers (non scritto qui: il repo è su GitHub).
+- [ ] Note per la revisione delle prossime versioni (App Review Information / Play "Accesso all'app"):
+      codice REVIEW + "codici per gruppi/scuole/partner".
 - [ ] Quando entrambe sono live: tu segni i 3 tour come protetti nel CMS; io imposto le versioni minime
       su Render → le versioni vecchie smettono di funzionare.
 - Vendita con PayPal/Satispay: incasso → CMS crea lotto → CSV → invio codice al cliente.
