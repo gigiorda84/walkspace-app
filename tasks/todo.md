@@ -128,10 +128,17 @@
 - [x] iOS 1.8 (18): accordo accettato dall'utente (API di nuovo OK); archivio con API di produzione →
       `upload-to-app-store.sh` → "Upload succeeded" (30 Nov 2026, 11:28); build VALID alle 11:31.
       Avvisi non bloccanti: da aprile 2027 serve l'SDK iOS 27 (Xcode 27); dSYM di Sentry mancante.
-- [ ] iOS: invio in revisione (`submit-for-review.py 1.8 18 --submit`, nota it = testo approvato per
-      Android) — in attesa della conferma dell'utente. Rischio regola Apple 3.1.1 (codici senza IAP).
-- [ ] CMS su `cms.bandite.eu`: utente aggiunge il dominio in Vercel (progetto `cms`), CNAME `cms` su GoDaddy,
-      `,https://cms.bandite.eu` in `CORS_ORIGIN` su Render; poi verifica DNS/HTTPS/login.
+- [x] iOS: invio in revisione confermato dall'utente (30 Nov 2026). Primo tentativo rifiutato da Apple:
+      nel nuovo questionario età mancavano `socialMedia`, `sharedLocation`, `datingAndRelationships` →
+      impostati a No con l'OK dell'utente (PATCH `/ageRatingDeclarations/<id appInfo in preparazione>`;
+      l'id citato nell'errore non è modificabile), classificazione invariata 13+. Secondo invio:
+      "submitted for review: state WAITING_FOR_REVIEW", rilascio dopo l'approvazione.
+      Rischio regola Apple 3.1.1 (codici senza IAP).
+- [x] CMS su `cms.bandite.eu` (30 Nov 2026): utente ha aggiunto il dominio in Vercel, CNAME `cms` →
+      `…vercel-dns-017.com` su GoDaddy e `https://cms.bandite.eu` in `CORS_ORIGIN` su Render. Verificato:
+      certificato Let's Encrypt (CN=cms.bandite.eu, scade 28 Feb 2027, rinnovo automatico Vercel),
+      preflight CORS → `access-control-allow-origin: https://cms.bandite.eu`, dalla pagina di login
+      `fetch` all'API → 200 con 5 tour. Login vero non provato (servono le credenziali dell'utente).
 - [ ] Note per la revisione: codici per gruppi/scuole/partner.
 - [ ] Quando entrambe sono live: tu segni i 3 tour come protetti nel CMS; io imposto le versioni minime
       su Render → le versioni vecchie smettono di funzionare.
