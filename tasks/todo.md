@@ -123,7 +123,8 @@
 - [x] Android 1.2.0 (vc27): AAB firmato (chiave Bandite, API di produzione verificata nel dex) caricato su
       `internal` il 30 Nov 2026 → "Updating [completed] release ([27]) in track 'internal'". Copia in
       `android-app/app/build/outputs/bundle/release/app-release-1.2.0-vc27.aab`.
-- [ ] Android: note di rilascio pubbliche approvate dall'utente → promozione `internal` → `production`.
+- [x] Android: note di rilascio approvate dall'utente → promozione `internal` → `production` (30 Nov 2026):
+      "Updating [completed] release ([27]) in track 'production'". In revisione Google, rilascio al 100%.
 - [ ] iOS 1.8 (18): bloccato finché l'account holder non accetta il nuovo accordo in App Store Connect
       (API: 403 REQUIRED_AGREEMENTS_MISSING_OR_EXPIRED). Rischio regola Apple 3.1.1 (codici senza IAP).
 - [ ] Note per la revisione: codici per gruppi/scuole/partner.
