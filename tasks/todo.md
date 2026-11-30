@@ -144,8 +144,11 @@
       fino al 31/12/2027). Il codice si legge nel CMS → Vouchers (non scritto qui: il repo è su GitHub).
 - [ ] Note per la revisione delle prossime versioni (App Review Information / Play "Accesso all'app"):
       codice REVIEW + "codici per gruppi/scuole/partner".
-- [ ] Quando entrambe sono live: tu segni i 3 tour come protetti nel CMS; io imposto le versioni minime
-      su Render → le versioni vecchie smettono di funzionare.
+- [x] Entrambe live: Android 1.2.0 pubblica su Play (30 Nov 2026), iOS 1.8 approvata da Apple →
+      READY_FOR_SALE il 30 Nov 2026 alle 19:37 (ora locale).
+- [ ] L'utente segna i tour a pagamento come protetti nel CMS; poi, su Render, `MIN_APP_VERSION_ANDROID=1.2.0`
+      e `MIN_APP_VERSION_IOS=1.8` (dalla dashboard di Render: da questa sessione non c'è accesso) → le
+      versioni vecchie smettono di funzionare.
 - Vendita con PayPal/Satispay: incasso → CMS crea lotto → CSV → invio codice al cliente.
 
 ## Fase 4 — Acquisto in-app (seconda versione, piano dettagliato prima di iniziare)
