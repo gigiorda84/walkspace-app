@@ -125,8 +125,13 @@
       `android-app/app/build/outputs/bundle/release/app-release-1.2.0-vc27.aab`.
 - [x] Android: note di rilascio approvate dall'utente → promozione `internal` → `production` (30 Nov 2026):
       "Updating [completed] release ([27]) in track 'production'". In revisione Google, rilascio al 100%.
-- [ ] iOS 1.8 (18): bloccato finché l'account holder non accetta il nuovo accordo in App Store Connect
-      (API: 403 REQUIRED_AGREEMENTS_MISSING_OR_EXPIRED). Rischio regola Apple 3.1.1 (codici senza IAP).
+- [x] iOS 1.8 (18): accordo accettato dall'utente (API di nuovo OK); archivio con API di produzione →
+      `upload-to-app-store.sh` → "Upload succeeded" (30 Nov 2026, 11:28); build VALID alle 11:31.
+      Avvisi non bloccanti: da aprile 2027 serve l'SDK iOS 27 (Xcode 27); dSYM di Sentry mancante.
+- [ ] iOS: invio in revisione (`submit-for-review.py 1.8 18 --submit`, nota it = testo approvato per
+      Android) — in attesa della conferma dell'utente. Rischio regola Apple 3.1.1 (codici senza IAP).
+- [ ] CMS su `cms.bandite.eu`: utente aggiunge il dominio in Vercel (progetto `cms`), CNAME `cms` su GoDaddy,
+      `,https://cms.bandite.eu` in `CORS_ORIGIN` su Render; poi verifica DNS/HTTPS/login.
 - [ ] Note per la revisione: codici per gruppi/scuole/partner.
 - [ ] Quando entrambe sono live: tu segni i 3 tour come protetti nel CMS; io imposto le versioni minime
       su Render → le versioni vecchie smettono di funzionare.
