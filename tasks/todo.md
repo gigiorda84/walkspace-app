@@ -120,7 +120,13 @@
 
 ## Fase 3 — Rilascio prima versione
 - [ ] Deploy backend (prima delle app). Lotto "REVIEW" con codice di prova per Apple/Google.
-- [ ] Upload Android + iOS (con il tuo OK), note per la revisione: codici per gruppi/scuole/partner.
+- [x] Android 1.2.0 (vc27): AAB firmato (chiave Bandite, API di produzione verificata nel dex) caricato su
+      `internal` il 30 Nov 2026 → "Updating [completed] release ([27]) in track 'internal'". Copia in
+      `android-app/app/build/outputs/bundle/release/app-release-1.2.0-vc27.aab`.
+- [ ] Android: note di rilascio pubbliche approvate dall'utente → promozione `internal` → `production`.
+- [ ] iOS 1.8 (18): bloccato finché l'account holder non accetta il nuovo accordo in App Store Connect
+      (API: 403 REQUIRED_AGREEMENTS_MISSING_OR_EXPIRED). Rischio regola Apple 3.1.1 (codici senza IAP).
+- [ ] Note per la revisione: codici per gruppi/scuole/partner.
 - [ ] Quando entrambe sono live: tu segni i 3 tour come protetti nel CMS; io imposto le versioni minime
       su Render → le versioni vecchie smettono di funzionare.
 - Vendita con PayPal/Satispay: incasso → CMS crea lotto → CSV → invio codice al cliente.
