@@ -150,6 +150,12 @@ Backend (approvato dall'utente il 3 Dic: "inizia dal backend")
   installazioni ok, l'11ª rifiutata senza accesso, quelle già contate ripristinano), API **19/19**.
   `prisma migrate reset` è bloccato da Prisma quando lo lancia un agente: nessun reset, migrazione
   aggiuntiva solo sull'indice.
+  Seconda revisione: (3) richieste simultanee potevano superare il tetto → blocco Postgres per transazione
+  (`pg_advisory_xact_lock`): 15 installazioni simultanee → esattamente 10 accettate, stessa installazione
+  3 volte insieme → 1 riga (integrazione **31/31**); (4) i log non contengono più l'id transazione / il
+  token Google, solo il prodotto. Non cambiato (scelta motivata): lo sconto si controlla solo al primo
+  invio; ricontrollarlo su ogni telefono toglierebbe il tour pagato a chi aveva il primo tour da un
+  codice venduto (legato al vecchio telefono), e una ricevuta condivisa resta limitata dal tetto di 10.
 - **Da sapere**: senza controlli online (OCSP) per non bloccare uno sblocco pagato se Apple non risponde;
   le transazioni Sandbox sono accettate anche in produzione (servono a revisori e TestFlight).
 

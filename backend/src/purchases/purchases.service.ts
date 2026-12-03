@@ -61,6 +61,9 @@ export class PurchasesService {
     const tourIds = product.tours.map((t) => t.id);
 
     await this.prisma.$transaction(async (tx) => {
+      // One request at a time per store transaction, so simultaneous restores can't exceed the cap
+      const lockKey = `${dto.platform}:${transaction.transactionId}`;
+      await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${lockKey}))`;
       const installs = await tx.purchase.findMany({
         where: { platform: dto.platform, transactionId: transaction.transactionId },
         select: { userId: true },
@@ -78,7 +81,7 @@ export class PurchasesService {
           }
         }
         if (installs.length >= MAX_INSTALLS_PER_PURCHASE) {
-          this.logger.warn(`${dto.platform} transaction ${transaction.transactionId} reused on too many installs`);
+          this.logger.warn(`${dto.platform} purchase of ${transaction.productId} reused on too many installs`);
           throw new ConflictException('Purchase already used on too many devices');
         }
         await tx.purchase.create({
@@ -119,7 +122,7 @@ export class PurchasesService {
       throw new BadRequestException('Invalid purchase');
     }
     if (payload.revocationDate || !payload.productId || !payload.transactionId) {
-      this.logger.warn(`Apple transaction ${payload.transactionId} refunded or incomplete`);
+      this.logger.warn(`Apple purchase of ${payload.productId} refunded or incomplete`);
       throw new BadRequestException('Invalid purchase');
     }
     return { productId: payload.productId, transactionId: payload.transactionId };
