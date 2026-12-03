@@ -115,8 +115,8 @@ Backend (approvato dall'utente il 3 Dic: "inizia dal backend")
       prodotti e accessi; `tsc`, build.
 
 ### Revisione backend acquisti (3 Dic 2026, non ancora pubblicato)
-- **File**: `schema.prisma` (`StoreProduct`, `Purchase`), migrazione `20261203133955_store_purchases`
-  (tabelle + 5 prodotti collegati per slug), nuovo `src/purchases/` (modulo, controller, servizio, DTO,
+- **File**: `schema.prisma` (`StoreProduct`, `Purchase`), migrazioni `20261203133955_store_purchases`
+  (tabelle + 5 prodotti collegati per slug) e `20261203150000_purchases_unique_per_install`, nuovo `src/purchases/` (modulo, controller, servizio, DTO,
   certificato radice Apple G3 come testo, impronta SHA-256 63:34:3A:BF…:91:79), `tours.service.ts` +
   `tour-detail.dto.ts` (`products`), `app.module.ts` (modulo + blocco versioni), `.env.example`
   (`GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`), dipendenze `@apple/app-store-server-library` 3.1.0 e
@@ -124,9 +124,9 @@ Backend (approvato dall'utente il 3 Dic: "inizia dal backend")
 - **Prove** (DB locale con i due tour di prova rinominati come in produzione, poi ripristinati):
   - SQL dei prodotti della migrazione rieseguito → collegamenti giusti (pacchetto = 2 tour, "secondo tour"
     legato al possesso dell'altro).
-  - Apple, servizio vero con una radice di prova al posto di quella Apple (19/19): acquisto Sandbox e
+  - Apple, servizio vero con una radice di prova al posto di quella Apple: acquisto Sandbox e
     Production accettato, accesso per sempre `purchase`, stessa transazione ripetuta = 1 sola riga,
-    ripristino su un altro telefono = accesso senza nuova riga, pacchetto sostituisce un omaggio di 48 ore,
+    ripristino su un altro telefono = accesso (una riga per installazione), pacchetto sostituisce un omaggio di 48 ore,
     "secondo tour" sblocca il tour; rifiutati: ambiente Xcode e LocalTesting (non firmati da Apple!), altra
     app, rimborsato, prodotto diverso da quello dichiarato, prodotto sconosciuto, contenuto alterato.
   - API (19/19): prodotti nel dettaglio per anonimo, chi possiede un tour (solo 3 €), chi li ha entrambi
@@ -140,6 +140,16 @@ Backend (approvato dall'utente il 3 Dic: "inizia dal backend")
   - Blocco versioni: server con `MIN_APP_VERSION_ANDROID=9.9` → `/purchases/verify` da 1.2.0 = 426, da 9.9
     passa (503 senza chiave Google).
   - `tsc` pulito, build ok; test unitari 6/6 (`app.controller.spec.ts` fallisce già prima, non toccato).
+- **Correzioni dopo la revisione di sicurezza automatica**: (1) il "secondo tour" a 3 € ora è accettato
+  dal server solo se l'installazione possiede già l'altro tour per sempre (controllo solo sul primo invio
+  della transazione, così il ripristino su un telefono nuovo funziona in qualsiasi ordine); (2) una
+  ricevuta copiata non sblocca infiniti telefoni: `purchases` ha una riga per installazione e al massimo
+  **10 installazioni per acquisto** (oltre: 409 + avviso nel log). Legare l'acquisto a un account non è
+  possibile senza login. Prove ripetute: integrazione Apple **28/28** (sconto senza diritto o con solo
+  omaggio 48 ore → rifiutato; con possesso → ok; ripristino dello sconto su un telefono nuovo → ok; 10
+  installazioni ok, l'11ª rifiutata senza accesso, quelle già contate ripristinano), API **19/19**.
+  `prisma migrate reset` è bloccato da Prisma quando lo lancia un agente: nessun reset, migrazione
+  aggiuntiva solo sull'indice.
 - **Da sapere**: senza controlli online (OCSP) per non bloccare uno sblocco pagato se Apple non risponde;
   le transazioni Sandbox sono accettate anche in produzione (servono a revisori e TestFlight).
 

@@ -237,18 +237,18 @@ model StoreProduct {
   @@map("store_products")
 }
 
-// Each store transaction once (a restore on another phone grants access again but adds no row)
+// One row per install that sent a store transaction: the first is the buyer, the others are restores
 model Purchase {
   id            String   @id @default(uuid())
   platform      String   // "ios" | "android"
   transactionId String   @map("transaction_id") // Apple transactionId, Google purchaseToken
   productId     String   @map("product_id")
-  userId        String   @map("user_id") // first install that sent it
+  userId        String   @map("user_id")
   createdAt     DateTime @default(now()) @map("created_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([platform, transactionId])
+  @@unique([platform, transactionId, userId])
   @@map("purchases")
 }
 

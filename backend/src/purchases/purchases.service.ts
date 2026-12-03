@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   Logger,
   ServiceUnavailableException,
@@ -13,6 +14,8 @@ import { VerifyPurchaseDto } from './dto/verify-purchase.dto';
 const IOS_BUNDLE_ID = 'com.bandite.SonicWalkscape';
 const IOS_APP_APPLE_ID = 6757606425;
 const ANDROID_PACKAGE = 'com.bandite.sonicwalkscape';
+// Installs one purchase may unlock (new phones, reinstalls): caps a receipt shared with others
+const MAX_INSTALLS_PER_PURCHASE = 10;
 
 interface StoreTransaction {
   productId: string;
@@ -50,7 +53,7 @@ export class PurchasesService {
 
     const product = await this.prisma.storeProduct.findUnique({
       where: { id: transaction.productId },
-      include: { tours: { select: { id: true } } },
+      select: { forOwnersOfId: true, tours: { select: { id: true } } },
     });
     if (!product || product.tours.length === 0) {
       throw new BadRequestException('Unknown product');
@@ -58,19 +61,35 @@ export class PurchasesService {
     const tourIds = product.tours.map((t) => t.id);
 
     await this.prisma.$transaction(async (tx) => {
-      // Recorded once; a restore on another install only grants access
-      await tx.purchase.upsert({
-        where: {
-          platform_transactionId: { platform: dto.platform, transactionId: transaction.transactionId },
-        },
-        create: {
-          platform: dto.platform,
-          transactionId: transaction.transactionId,
-          productId: transaction.productId,
-          userId,
-        },
-        update: {},
+      const installs = await tx.purchase.findMany({
+        where: { platform: dto.platform, transactionId: transaction.transactionId },
+        select: { userId: true },
       });
+      if (!installs.some((p) => p.userId === userId)) {
+        // The discounted second tour needs the other tour owned forever. Checked on a new purchase only:
+        // restoring an accepted purchase on another install must work in any order.
+        if (installs.length === 0 && product.forOwnersOfId) {
+          const owned = await tx.userTourAccess.findFirst({
+            where: { userId, tourId: product.forOwnersOfId, expiresAt: null },
+          });
+          if (!owned) {
+            this.logger.warn(`Discounted ${transaction.productId} bought without owning the other tour`);
+            throw new BadRequestException('Not eligible for this product');
+          }
+        }
+        if (installs.length >= MAX_INSTALLS_PER_PURCHASE) {
+          this.logger.warn(`${dto.platform} transaction ${transaction.transactionId} reused on too many installs`);
+          throw new ConflictException('Purchase already used on too many devices');
+        }
+        await tx.purchase.create({
+          data: {
+            platform: dto.platform,
+            transactionId: transaction.transactionId,
+            productId: transaction.productId,
+            userId,
+          },
+        });
+      }
       for (const tourId of tourIds) {
         await tx.userTourAccess.upsert({
           where: { userId_tourId: { userId, tourId } },
