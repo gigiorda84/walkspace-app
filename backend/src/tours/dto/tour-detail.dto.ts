@@ -24,4 +24,5 @@ export class TourDetailDto {
   };
   hasAccess: boolean;
   accessExpiresAt: Date | null; // null = no expiry (free tour or permanent access)
+  products: string[]; // store product ids this install can buy to unlock the tour (empty for free tours)
 }

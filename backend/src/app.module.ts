@@ -19,9 +19,11 @@ import { AdminAnalyticsModule } from './admin/analytics/admin-analytics.module';
 import { AdminVouchersModule } from './admin/vouchers/admin-vouchers.module';
 import { SetupModule } from './setup/setup.module';
 import { FeedbackModule } from './feedback/feedback.module';
+import { PurchasesModule } from './purchases/purchases.module';
 import { AppVersionMiddleware } from './common/app-version.middleware';
 import { ToursController } from './tours/tours.controller';
 import { VouchersController } from './vouchers/vouchers.controller';
+import { PurchasesController } from './purchases/purchases.controller';
 
 @Module({
   imports: [
@@ -42,6 +44,7 @@ import { VouchersController } from './vouchers/vouchers.controller';
     AdminVouchersModule,
     SetupModule,
     FeedbackModule,
+    PurchasesModule,
   ],
   controllers: [AppController],
   providers: [
@@ -57,6 +60,6 @@ import { VouchersController } from './vouchers/vouchers.controller';
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     // Only the routes the mobile apps need to play a tour
-    consumer.apply(AppVersionMiddleware).forRoutes(ToursController, VouchersController);
+    consumer.apply(AppVersionMiddleware).forRoutes(ToursController, VouchersController, PurchasesController);
   }
 }

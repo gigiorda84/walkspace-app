@@ -161,7 +161,32 @@ export class ToursService {
       },
       hasAccess,
       accessExpiresAt,
+      products: tour.isProtected ? await this.productsFor(tour.id, userId) : [],
     };
+  }
+
+  // Store products this install can buy to unlock the tour forever. A product with a tour it already owns
+  // forever is hidden (so nothing if it owns this tour); who owns the other tour only sees the discounted one.
+  private async productsFor(tourId: string, userId?: string): Promise<string[]> {
+    const [products, owned] = await Promise.all([
+      this.prisma.storeProduct.findMany({
+        where: { tours: { some: { id: tourId } } },
+        select: { id: true, forOwnersOfId: true, tours: { select: { id: true } } },
+      }),
+      userId
+        ? this.prisma.userTourAccess.findMany({ where: { userId, expiresAt: null }, select: { tourId: true } })
+        : Promise.resolve([]),
+    ]);
+    const ownedIds = new Set(owned.map((a) => a.tourId));
+    const available = products.filter(
+      (p) =>
+        !p.tours.some((t) => ownedIds.has(t.id)) &&
+        (!p.forOwnersOfId || ownedIds.has(p.forOwnersOfId)),
+    );
+    const discounted = available.filter((p) => p.forOwnersOfId);
+    return (discounted.length ? discounted : available)
+      .sort((a, b) => a.tours.length - b.tours.length)
+      .map((p) => p.id);
   }
 
   // The mobile apps have no login: an anonymous install (X-Device-Id) is a User row with deviceId

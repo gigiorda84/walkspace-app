@@ -83,16 +83,73 @@ Prima di tutto, cose che può fare solo l'utente (servono giorni per l'attivazio
       stato "trader" UE (DSA) con indirizzo/telefono/email pubblici.
 - [ ] Google (Play Console → Impostazioni → Profilo pagamenti): profilo commerciante, conto bancario,
       dati fiscali; verificare la commissione del 15%.
-- [ ] Render: una chiave (service account) per verificare gli acquisti Google dal backend.
+- [ ] Render: una chiave (service account) **dedicata al backend**, con il solo permesso Play Console sugli
+      ordini ("Visualizzare dati finanziari, ordini…" + "Gestire ordini"), in `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`.
+      La chiave di caricamento attuale non ha quel permesso (verificato: 401) e non va data a Render.
 - [ ] Commercialista: incassi commerciali dell'associazione (l'IVA UE sugli acquisti la versano gli store).
 
-Backend
-- [ ] Tabella `purchases` (piattaforma, id transazione unico, prodotto, utente-dispositivo) → nessun acquisto
-      contato due volte.
-- [ ] `POST /purchases/verify`: Apple (transazione firmata StoreKit 2, verificata con la libreria ufficiale
-      Apple) o Google (Play Developer API + conferma dell'acquisto); prodotto → tour; accesso per sempre
-      (`source: purchase`). Lo stesso endpoint serve per "Ripristina acquisti".
-- [ ] Il dettaglio tour indica i prodotti in vendita per quel tour (id prodotto), così l'app sa cosa mostrare.
+Variazione (utente, 3 Dic): **chi possiede già un tour compra il secondo a 3 €** (4,99 + 3 = 7,99, come il
+pacchetto). Apple ha il prezzo 3,00 € (verificato sui prezzi per l'Italia); Google accetta qualsiasi prezzo.
+Prodotti in più: `secondo_tour_presenti_mai_assenti` 3 € (solo a chi possiede UNSEEN per sempre) e
+`secondo_tour_unseen` 3 € (solo a chi possiede Presenti Mai Assenti per sempre). "Possiede" = accesso per
+sempre (acquisto in-app o codice venduto); un omaggio di 48 ore non dà lo sconto.
+
+Backend (approvato dall'utente il 3 Dic: "inizia dal backend")
+- [x] Tabella `store_products` (id prodotto = stesso id su App Store e Play; tour sbloccati; facoltativo
+      "solo per chi possiede il tour X") + tabella `purchases` (piattaforma + id transazione unico,
+      prodotto, dispositivo) → ogni vendita registrata una volta. Migrazione con i 5 prodotti, collegati ai
+      tour di produzione per slug (in locale non trova i tour: nessun effetto).
+- [x] `POST /purchases/verify` (`platform`, `productId`, `token`): Apple → transazione firmata StoreKit 2
+      verificata con la libreria ufficiale Apple (`@apple/app-store-server-library`, certificato radice Apple
+      G3 incluso nel codice; ambienti Production e Sandbox, perché revisori e TestFlight usano Sandbox;
+      rimborsata → rifiutata). Google → Play Developer API (`purchases.products.get`, solo stato "acquistato")
+      + conferma dell'acquisto (`:acknowledge`, altrimenti Google rimborsa dopo 3 giorni); chiave nella
+      variabile `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` (se manca → 503). Accesso per sempre (`source: purchase`)
+      a tutti i tour del prodotto. Lo stesso endpoint serve per "Ripristina acquisti" e su un telefono nuovo.
+- [x] Dettaglio tour: `products` = id dei prodotti che questo dispositivo può comprare per il tour (vuoto se
+      lo possiede già per sempre; il pacchetto sparisce se possiede l'altro tour; in quel caso solo il
+      "secondo tour" a 3 €).
+- [x] Blocco versioni anche su `/purchases`.
+- [x] Prove: verifica Apple con una catena di certificati di prova (firma valida ma non Apple → rifiutata;
+      con radice di prova → accettata), Google con la chiave vera e un token finto (→ 400), regole dei
+      prodotti e accessi; `tsc`, build.
+
+### Revisione backend acquisti (3 Dic 2026, non ancora pubblicato)
+- **File**: `schema.prisma` (`StoreProduct`, `Purchase`), migrazione `20261203133955_store_purchases`
+  (tabelle + 5 prodotti collegati per slug), nuovo `src/purchases/` (modulo, controller, servizio, DTO,
+  certificato radice Apple G3 come testo, impronta SHA-256 63:34:3A:BF…:91:79), `tours.service.ts` +
+  `tour-detail.dto.ts` (`products`), `app.module.ts` (modulo + blocco versioni), `.env.example`
+  (`GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`), dipendenze `@apple/app-store-server-library` 3.1.0 e
+  `google-auth-library` 11.3.4.
+- **Prove** (DB locale con i due tour di prova rinominati come in produzione, poi ripristinati):
+  - SQL dei prodotti della migrazione rieseguito → collegamenti giusti (pacchetto = 2 tour, "secondo tour"
+    legato al possesso dell'altro).
+  - Apple, servizio vero con una radice di prova al posto di quella Apple (19/19): acquisto Sandbox e
+    Production accettato, accesso per sempre `purchase`, stessa transazione ripetuta = 1 sola riga,
+    ripristino su un altro telefono = accesso senza nuova riga, pacchetto sostituisce un omaggio di 48 ore,
+    "secondo tour" sblocca il tour; rifiutati: ambiente Xcode e LocalTesting (non firmati da Apple!), altra
+    app, rimborsato, prodotto diverso da quello dichiarato, prodotto sconosciuto, contenuto alterato.
+  - API (19/19): prodotti nel dettaglio per anonimo, chi possiede un tour (solo 3 €), chi li ha entrambi
+    (niente), omaggio 48 ore (prezzo pieno + pacchetto; il tour regalato si può comprare per sempre),
+    codice venduto (vale come possesso → 3 €), tour gratuito (niente); `/purchases/verify` senza device,
+    piattaforma errata, token vuoto, token iOS falso, transazione ben formata ma non firmata da Apple → 400;
+    Android senza chiave → 503; nessun accesso dato nei casi rifiutati.
+  - Google vero con la chiave di caricamento esistente e un token finto: autenticazione e chiamata OK, Google
+    risponde **401 "insufficient permissions"** (la chiave non può vedere gli ordini) → serve una chiave per
+    il backend con il permesso sugli ordini.
+  - Blocco versioni: server con `MIN_APP_VERSION_ANDROID=9.9` → `/purchases/verify` da 1.2.0 = 426, da 9.9
+    passa (503 senza chiave Google).
+  - `tsc` pulito, build ok; test unitari 6/6 (`app.controller.spec.ts` fallisce già prima, non toccato).
+- **Da sapere**: senza controlli online (OCSP) per non bloccare uno sblocco pagato se Apple non risponde;
+  le transazioni Sandbox sono accettate anche in produzione (servono a revisori e TestFlight).
+
+### Account a nome di Resonavisse (segnalato dall'utente, 3 Dic)
+- App Store: venditore "Giuseppe Giordano" (account personale); contratto e IBAN sono personali.
+  Per incassare a nome di Resonavisse: account Apple da convertire in organizzazione (D-U-N-S
+  dell'associazione, richiesta al supporto Apple Developer) oppure account Resonavisse + trasferimento app.
+- Google Play: sviluppatore "Gigiorda", email personale. Da verificare in Play Console: tipo di account
+  (Personale/Organizzazione) e profilo pagamenti (Individuale/Aziendale, intestatario, conto).
+- Il backend non cambia: bundle id / package e id prodotti restano uguali dopo un trasferimento.
 
 App (Android 1.3.0 / iOS 1.9)
 - [ ] Android: Google Play Billing; iOS: StoreKit 2. Dettaglio tour protetto: "Acquista 4,99 €",

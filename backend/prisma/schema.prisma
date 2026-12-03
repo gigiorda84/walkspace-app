@@ -27,6 +27,7 @@ model User {
   authProviders       UserAuthProvider[]
   tourAccess          UserTourAccess[]
   voucherRedemptions  VoucherRedemption[]
+  purchases           Purchase[]
   analyticsEvents     AnalyticsEvent[]
 
   @@map("users")
@@ -70,6 +71,8 @@ model Tour {
   vouchers           Voucher[]
   voucherBatches     VoucherBatch[]          @relation("VoucherBatchTour")
   codeBatches        VoucherBatch[]          @relation("VoucherBatchTours")
+  storeProducts      StoreProduct[]          @relation("StoreProductTours")
+  ownerDiscounts     StoreProduct[]          @relation("StoreProductForOwners")
   analyticsEvents    AnalyticsEvent[]
 
   @@map("tours")
@@ -220,6 +223,33 @@ model Voucher {
   redemptions VoucherRedemption[]
 
   @@map("vouchers")
+}
+
+// In-app purchase products: the same id in App Store Connect and Google Play Console
+model StoreProduct {
+  id            String   @id
+  forOwnersOfId String?  @map("for_owners_of_id") // only offered to who already owns this tour forever
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  tours       Tour[] @relation("StoreProductTours") // unlocked forever by the purchase
+  forOwnersOf Tour?  @relation("StoreProductForOwners", fields: [forOwnersOfId], references: [id], onDelete: Cascade)
+
+  @@map("store_products")
+}
+
+// Each store transaction once (a restore on another phone grants access again but adds no row)
+model Purchase {
+  id            String   @id @default(uuid())
+  platform      String   // "ios" | "android"
+  transactionId String   @map("transaction_id") // Apple transactionId, Google purchaseToken
+  productId     String   @map("product_id")
+  userId        String   @map("user_id") // first install that sent it
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([platform, transactionId])
+  @@map("purchases")
 }
 
 model VoucherRedemption {
