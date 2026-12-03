@@ -14,7 +14,6 @@ import { toursApi } from '@/lib/api/tours';
 interface NewBatchForm {
   name: string;
   description: string;
-  tourId: string;
   quantity: number;
   maxUsesPerCode: number;
   expiresAt: string;
@@ -25,6 +24,7 @@ interface NewBatchForm {
 export default function NewVoucherBatchPage() {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
+  const [tourIds, setTourIds] = useState<string[]>([]);
 
   const { register, handleSubmit, formState: { errors } } = useForm<NewBatchForm>({
     defaultValues: {
@@ -53,8 +53,12 @@ export default function NewVoucherBatchPage() {
   });
 
   const onSubmit = (data: NewBatchForm) => {
+    if (tourIds.length === 0) {
+      setError('Select at least one tour');
+      return;
+    }
     setError(null);
-    createMutation.mutate(data);
+    createMutation.mutate({ ...data, tourIds });
   };
 
   // Get tomorrow's date as minimum expiration
@@ -69,7 +73,7 @@ export default function NewVoucherBatchPage() {
       <MainLayout>
         <PageHeader
           title="Create Voucher Batch"
-          description="Generate a new batch of access codes for a tour"
+          description="Generate a new batch of access codes for one or more tours"
         />
 
         <div className="p-8">
@@ -113,26 +117,32 @@ export default function NewVoucherBatchPage() {
 
               <div>
                 <label className="block text-sm font-medium text-gray-900 mb-2">
-                  Tour *
+                  Tours *
                 </label>
                 {isToursLoading ? (
                   <p className="text-sm text-gray-900">Loading tours...</p>
                 ) : (
-                  <select
-                    {...register('tourId', { required: 'Tour is required' })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  >
-                    <option value="">Select a tour</option>
+                  <div className="space-y-2">
                     {tours.map((tour) => (
-                      <option key={tour.id} value={tour.id}>
+                      <label key={tour.id} className="flex items-center text-sm text-gray-900">
+                        <input
+                          type="checkbox"
+                          checked={tourIds.includes(tour.id)}
+                          onChange={(e) =>
+                            setTourIds(e.target.checked
+                              ? [...tourIds, tour.id]
+                              : tourIds.filter((id) => id !== tour.id))
+                          }
+                          className="mr-2 h-4 w-4"
+                        />
                         {tour.slug} - {tour.defaultCity}
-                      </option>
+                      </label>
                     ))}
-                  </select>
+                  </div>
                 )}
-                {errors.tourId && (
-                  <p className="mt-1 text-sm text-red-600">{errors.tourId.message}</p>
-                )}
+                <p className="mt-1 text-xs text-gray-900">
+                  Each person who redeems a code unlocks all the selected tours
+                </p>
               </div>
 
               <div>

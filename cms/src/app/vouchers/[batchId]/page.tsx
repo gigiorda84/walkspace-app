@@ -8,7 +8,6 @@ import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { vouchersApi } from '@/lib/api/vouchers';
-import { toursApi } from '@/lib/api/tours';
 
 export default function VoucherBatchDetailPage() {
   const params = useParams();
@@ -33,13 +32,6 @@ export default function VoucherBatchDetailPage() {
     mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
       vouchersApi.toggleVoucher(id, isActive),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['vouchers', batchId] }),
-  });
-
-  // Fetch tour details
-  const { data: tour } = useQuery({
-    queryKey: ['tour', batch?.tourId],
-    queryFn: () => batch ? toursApi.getTour(batch.tourId) : null,
-    enabled: !!batch,
   });
 
   const handleExportCsv = async () => {
@@ -113,8 +105,10 @@ export default function VoucherBatchDetailPage() {
                 <h3 className="text-lg font-medium text-gray-900 mb-4">Batch Information</h3>
                 <dl className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <dt className="text-sm font-medium text-gray-900">Tour</dt>
-                    <dd className="mt-1 text-sm text-gray-900">{tour?.slug || 'Unknown'}</dd>
+                    <dt className="text-sm font-medium text-gray-900">Tours</dt>
+                    <dd className="mt-1 text-sm text-gray-900">
+                      {batch?.tours.map((t) => t.slug).join(', ') || 'Unknown'}
+                    </dd>
                   </div>
                   <div>
                     <dt className="text-sm font-medium text-gray-900">Access Duration</dt>

@@ -4,7 +4,7 @@ export interface VoucherBatch {
   id: string;
   name: string;
   description: string;
-  tourId: string;
+  tours: { id: string; slug: string }[]; // every code unlocks all of these
   createdByUserId: string;
   permanentAccess: boolean; // true = sold codes (forever), false = gift codes (48h)
   createdAt: string;
@@ -26,7 +26,7 @@ export interface Voucher {
 export interface CreateVoucherBatchRequest {
   name: string;
   description: string;
-  tourId: string;
+  tourIds: string[];
   quantity: number;
   maxUsesPerCode: number;
   expiresAt: string;

@@ -9,7 +9,6 @@ import { MainLayout } from '@/components/layout/MainLayout';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { vouchersApi, VoucherBatch } from '@/lib/api/vouchers';
-import { toursApi } from '@/lib/api/tours';
 
 export default function VouchersPage() {
   const queryClient = useQueryClient();
@@ -23,12 +22,6 @@ export default function VouchersPage() {
     queryFn: () => vouchersApi.getAllBatches(),
   });
 
-  // Fetch tours for display
-  const { data: tours = [] } = useQuery({
-    queryKey: ['tours'],
-    queryFn: () => toursApi.getAllTours(),
-  });
-
   // Delete mutation
   const deleteMutation = useMutation({
     mutationFn: (batchId: string) => vouchersApi.deleteBatch(batchId),
@@ -38,11 +31,6 @@ export default function VouchersPage() {
       setBatchToDelete(null);
     },
   });
-
-  const getTourName = (tourId: string) => {
-    const tour = tours.find(t => t.id === tourId);
-    return tour?.slug || 'Unknown Tour';
-  };
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('en-US', {
@@ -101,7 +89,7 @@ export default function VouchersPage() {
                       Batch Name
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-900 uppercase tracking-wider">
-                      Tour
+                      Tours
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-900 uppercase tracking-wider">
                       Codes
@@ -128,9 +116,11 @@ export default function VouchersPage() {
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm text-gray-900">
-                          {getTourName(batch.tourId)}
-                        </div>
+                        {batch.tours.map((tour) => (
+                          <div key={tour.id} className="text-sm text-gray-900">
+                            {tour.slug}
+                          </div>
+                        ))}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="flex items-center text-sm text-gray-900">
@@ -204,7 +194,7 @@ export default function VouchersPage() {
                   <div>
                     <p className="text-sm font-medium text-gray-900">Protected Tours</p>
                     <p className="text-3xl font-bold text-gray-900 mt-2">
-                      {new Set(batches.map(b => b.tourId)).size}
+                      {new Set(batches.flatMap(b => b.tours.map(t => t.id))).size}
                     </p>
                   </div>
                   <div className="p-3 bg-purple-100 rounded-full">
