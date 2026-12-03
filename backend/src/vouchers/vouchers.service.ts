@@ -43,15 +43,7 @@ export class VouchersService {
     const voucher = await this.prisma.voucher.findUnique({
       where: { code },
       include: {
-        batch: { select: { permanentAccess: true } },
-        tour: {
-          include: {
-            versions: {
-              where: { status: 'published' },
-              take: 1,
-            },
-          },
-        },
+        batch: { select: { permanentAccess: true, tours: { select: { id: true } } } },
       },
     });
 
@@ -69,24 +61,30 @@ export class VouchersService {
       throw new BadRequestException('This voucher has reached its maximum usage limit');
     }
 
-    // Determine tour ID
-    const tourId = voucher.tourId;
-    if (!tourId) {
+    // Tours of the code: those of its batch (codes without a batch keep their single tour)
+    const tourIds = voucher.batch
+      ? voucher.batch.tours.map((t) => t.id)
+      : voucher.tourId ? [voucher.tourId] : [];
+    if (tourIds.length === 0) {
       throw new BadRequestException('This voucher is not associated with a tour');
     }
-    if (dto.tourId && dto.tourId !== tourId) {
+    if (dto.tourId && !tourIds.includes(dto.tourId)) {
       throw new BadRequestException('This voucher is for a different tour');
     }
+    const tourId = dto.tourId || tourIds[0];
 
-    // Sold codes unlock the tour forever, gift codes for 48 hours
+    // Sold codes unlock the tours forever, gift codes for 48 hours
     const permanent = voucher.batch?.permanentAccess ?? false;
 
-    // Check if user already has (non-expired) access. A sold code may replace a running 48h grant.
-    const existingAccess = await this.prisma.userTourAccess.findFirst({
-      where: { userId, tourId, ...activeAccess() },
+    // Tours the user can still gain: no active access, or a running 48h grant that a sold code replaces
+    const existingAccess = await this.prisma.userTourAccess.findMany({
+      where: { userId, tourId: { in: tourIds }, ...activeAccess() },
     });
-
-    if (existingAccess && (existingAccess.expiresAt === null || !permanent)) {
+    const toGrant = tourIds.filter((id) => {
+      const access = existingAccess.find((a) => a.tourId === id);
+      return !access || (permanent && access.expiresAt !== null);
+    });
+    if (toGrant.length === 0) {
       throw new ConflictException('You already have access to this tour');
     }
 
@@ -105,25 +103,25 @@ export class VouchersService {
         throw new BadRequestException('This voucher has reached its maximum usage limit');
       }
 
-      // Grant access (renews an expired grant for the same tour)
-      await tx.userTourAccess.upsert({
-        where: { userId_tourId: { userId, tourId } },
-        create: { userId, tourId, source: 'voucher', expiresAt },
-        update: { source: 'voucher', expiresAt },
-      });
-
-      // Record redemption
-      await tx.voucherRedemption.create({
-        data: {
-          voucherId: voucher.id,
-          userId,
-          tourId,
-        },
-      });
+      // One use unlocks every tour of the code (renews expired grants)
+      for (const id of toGrant) {
+        await tx.userTourAccess.upsert({
+          where: { userId_tourId: { userId, tourId: id } },
+          create: { userId, tourId: id, source: 'voucher', expiresAt },
+          update: { source: 'voucher', expiresAt },
+        });
+        await tx.voucherRedemption.create({
+          data: { voucherId: voucher.id, userId, tourId: id },
+        });
+      }
     });
 
-    // Get tour title
-    const tourTitle = voucher.tour?.versions[0]?.title || 'Unknown Tour';
+    // Title of the tour the code was entered for
+    const version = await this.prisma.tourVersion.findFirst({
+      where: { tourId, status: 'published' },
+      select: { title: true },
+    });
+    const tourTitle = version?.title || 'Unknown Tour';
 
     return {
       success: true,

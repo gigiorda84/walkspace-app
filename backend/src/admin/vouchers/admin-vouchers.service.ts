@@ -6,6 +6,10 @@ import { CreateVoucherBatchDto } from './dto/create-voucher-batch.dto';
 // No 0/O/1/I so codes can be read aloud and typed without mistakes
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_LENGTH = 8;
+const BATCH_INCLUDE = {
+  _count: { select: { vouchers: true } },
+  tours: { select: { id: true, slug: true } },
+} as const;
 
 // "YYYY-MM-DD" → last millisecond of that day in Italy (UTC+1 or UTC+2 depending on DST)
 function endOfDayInRome(date: string): Date {
@@ -22,7 +26,7 @@ export class AdminVouchersService {
 
   async listBatches() {
     const batches = await this.prisma.voucherBatch.findMany({
-      include: { _count: { select: { vouchers: true } } },
+      include: BATCH_INCLUDE,
       orderBy: { createdAt: 'desc' },
     });
     return batches.map(({ _count, ...batch }) => ({ ...batch, voucherCount: _count.vouchers }));
@@ -31,7 +35,7 @@ export class AdminVouchersService {
   async getBatch(id: string) {
     const batch = await this.prisma.voucherBatch.findUnique({
       where: { id },
-      include: { _count: { select: { vouchers: true } } },
+      include: BATCH_INCLUDE,
     });
     if (!batch) {
       throw new NotFoundException('Voucher batch not found');
@@ -41,8 +45,9 @@ export class AdminVouchersService {
   }
 
   async createBatch(dto: CreateVoucherBatchDto, createdByUserId: string) {
-    const tour = await this.prisma.tour.findUnique({ where: { id: dto.tourId } });
-    if (!tour) {
+    const tourIds = [...new Set(dto.tourIds)];
+    const found = await this.prisma.tour.count({ where: { id: { in: tourIds } } });
+    if (found !== tourIds.length) {
       throw new NotFoundException('Tour not found');
     }
 
@@ -66,16 +71,16 @@ export class AdminVouchersService {
         data: {
           name: dto.name,
           description: dto.description,
-          tourId: dto.tourId,
+          tours: { connect: tourIds.map((id) => ({ id })) },
           createdByUserId,
           permanentAccess: dto.permanentAccess ?? false,
         },
+        include: { tours: { select: { id: true, slug: true } } },
       });
       await tx.voucher.createMany({
         data: [...codes].map((code) => ({
           code,
           batchId: created.id,
-          tourId: dto.tourId,
           maxUses: dto.maxUsesPerCode,
           expiresAt,
         })),

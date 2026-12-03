@@ -1,4 +1,4 @@
-import { IsString, IsInt, IsOptional, IsDateString, IsBoolean, Min, Max, Matches, MaxLength } from 'class-validator';
+import { IsString, IsInt, IsOptional, IsDateString, IsBoolean, Min, Max, Matches, MaxLength, IsArray, ArrayNotEmpty } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
 
@@ -12,9 +12,11 @@ export class CreateVoucherBatchDto {
   @IsString()
   description?: string;
 
-  @ApiProperty({ description: 'Tour unlocked by the codes' })
-  @IsString()
-  tourId: string;
+  @ApiProperty({ description: 'Tours unlocked by each code (all of them at once)', type: [String] })
+  @IsArray()
+  @ArrayNotEmpty()
+  @IsString({ each: true })
+  tourIds: string[];
 
   @ApiProperty({ description: 'Number of codes to generate', example: 30, minimum: 1, maximum: 1000 })
   @Type(() => Number)

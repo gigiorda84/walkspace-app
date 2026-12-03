@@ -68,7 +68,8 @@ model Tour {
   points             TourPoint[]
   userAccess         UserTourAccess[]
   vouchers           Voucher[]
-  voucherBatches     VoucherBatch[]
+  voucherBatches     VoucherBatch[]          @relation("VoucherBatchTour")
+  codeBatches        VoucherBatch[]          @relation("VoucherBatchTours")
   analyticsEvents    AnalyticsEvent[]
 
   @@map("tours")
@@ -194,7 +195,8 @@ model VoucherBatch {
   permanentAccess Boolean  @default(false) @map("permanent_access") // true = sold codes (forever), false = gift codes (48h)
   createdAt       DateTime @default(now()) @map("created_at")
 
-  tour      Tour?      @relation(fields: [tourId], references: [id])
+  tour      Tour?      @relation("VoucherBatchTour", fields: [tourId], references: [id]) // legacy single tour, not set for new batches
+  tours     Tour[]     @relation("VoucherBatchTours") // tours unlocked by every code of the batch
   createdBy CmsUser    @relation(fields: [createdByUserId], references: [id])
   vouchers  Voucher[]
 
