@@ -1,3 +1,111 @@
+# Codici per più tour + tour a pagamento con acquisto in-app (3 Dic 2026)
+
+## Situazione verificata (3 Dic 2026)
+- Android 1.2.0 pubblica su Play, iOS 1.8 live su App Store (dal 30 Nov): entrambe hanno il campo codice.
+- In produzione **nessun tour è ancora protetto** (tutti e 5 `isProtected: false`) e il blocco versioni è
+  spento (richiesta con `X-App-Version: 1.0` → 200). Oggi quindi tutto è ancora gratuito.
+- I codici di gruppo esistono già: "Max Uses Per Code" = N persone (1 telefono = 1 uso).
+  Mancava solo **un codice valido per più tour**: ogni lotto aveva un solo `tourId`.
+
+## Decisioni (utente, 3 Dic 2026)
+- Tour a pagamento: **Presenti Mai Assenti** e **UNSEEN**.
+- Regola codici: un uso = una persona che sblocca tutti i tour del codice.
+- La vendita manuale dei codici rischia che chi paga non riceva il codice → **pagamento dentro l'app tramite
+  gli store** per i singoli visitatori. Prezzi: **un tour 4,99 €, i due tour insieme 7,99 €**.
+  I codici restano per gruppi, scuole, partner e omaggi.
+- Quando proteggere i tour: l'utente non ha risposto; scelta prudente → **i tour restano gratuiti finché
+  l'acquisto in-app non è live** (se l'utente vuole proteggerli prima, basta la casella nel CMS).
+
+## Parte A — Rendere i tour a pagamento (dopo la Fase 4, nessuna modifica al codice)
+- [ ] CMS: casella "Protected" su Presenti Mai Assenti e UNSEEN (login dell'utente nel pannello browser).
+- [ ] Render (dashboard, utente): `MIN_APP_VERSION_ANDROID` / `MIN_APP_VERSION_IOS` = versioni con l'acquisto.
+- [ ] Verifica in produzione: dettaglio tour protetto → `hasAccess: false`; manifest senza accesso → 403;
+      codice REVIEW → OK; header `X-App-Version: 1.0` → 426.
+
+## Parte B — Un codice per N persone e uno o più tour
+Regola: **un riscatto = una persona (un telefono) = tutti i tour del codice sbloccati insieme**, 1 uso
+consumato. Durata come oggi, per lotto: 48 ore (omaggio) o per sempre (venduto).
+
+Backend
+- [x] Prisma: relazione molti-a-molti `VoucherBatch.tours` ↔ `Tour` (tabella `_VoucherBatchTours`).
+      Migrazione `20261203125056_voucher_batch_tours`: nuova tabella + copia del tour attuale di ogni lotto
+      esistente (lotto REVIEW compreso), così i codici già creati funzionano.
+- [x] DTO lotto: `tourIds: string[]` (almeno 1) al posto di `tourId`; `createBatch` controlla che i tour
+      esistano e li collega al lotto. Lista e dettaglio lotti restituiscono `tours` (id, slug).
+- [x] Riscatto (`vouchers.service.ts`): tour del codice = tour del lotto; il tour aperto nell'app deve
+      essere tra questi (altrimenti "different tour", come oggi); accesso a tutti i tour non ancora
+      sbloccati; 409 solo se li ha già tutti; un solo uso consumato; una riga di riscatto per tour.
+      Risposta e messaggi d'errore invariati → **le app attuali funzionano senza aggiornamento**.
+
+CMS
+- [x] Nuovo lotto: caselle di spunta per i tour (almeno uno) al posto del menu a tendina.
+- [x] Lista lotti e dettaglio lotto: mostrano tutti i tour del lotto.
+
+Prove e pubblicazione
+- [x] Locale: 51/51 prove API (vedi revisione) + CMS nel browser; `tsc` e build di produzione di backend e
+      CMS puliti; `migrate diff` vuoto.
+- [x] Commit backend `5e165c0` → push `main` (12:57 UTC); Render live alle 12:58 (lo Swagger pubblico
+      `/api/docs-json` mostra `tourIds`), `/tours` 200, `/admin/*` senza login 401.
+- [x] Commit CMS `219c276` → push `main` dopo Render; Vercel Production "success" alle 13:00 UTC.
+      CMS di produzione (login dell'utente): colonna "Tours", lotti esistenti migrati (REVIEW → PRESENTI MAI
+      ASSENTI, "test 30/11" → UNSEEN), modulo con le caselle dei 5 tour. Nessun lotto di prova creato.
+
+### Revisione Parte B (3 Dic 2026)
+- **Backend** (4 file + migrazione): `schema.prisma` (relazione `tours` sul lotto; la vecchia `tour` resta
+  solo per i lotti esistenti e non viene più scritta), `create-voucher-batch.dto.ts` (`tourIds`),
+  `admin-vouchers.service.ts` (verifica tour, collega i tour, `tours` in lista/dettaglio; i codici nuovi
+  non hanno più `tour_id`), `vouchers.service.ts` (riscatto su tutti i tour del lotto; i codici senza lotto
+  usano ancora il loro `tour_id`; `tourId` vuoto = assente, come prima).
+- **CMS** (4 file): `lib/api/vouchers.ts` (tipi), `vouchers/new` (caselle di spunta, errore se nessun tour),
+  `vouchers` (colonna "Tours", conteggio tour), `vouchers/[batchId]` (riga "Tours").
+- **Prove locali** (DB di sviluppo ripopolato con `prisma db seed` prima della migrazione, così la copia dei
+  lotti vecchi è stata provata davvero): lotto senza tour / tour inesistente / formato errato → 400/404;
+  tour ripetuti → contati una volta; codice A+B da 3 usi → 3 telefoni sbloccano A e B (48 ore, 2 righe di
+  riscatto, manifest 200), 4° "maximum usage", stesso telefono → 409 senza consumare usi; codice solo B su
+  A → "different tour"; chi ha B per sempre e riscatta un omaggio A+B → riceve solo A, B resta per sempre;
+  omaggio A+B poi venduto A+B → entrambi per sempre, omaggio dopo → 409; lotto vecchio migrato e codice
+  senza lotto funzionano come prima; 5 riscatti simultanei su 3 usi → 3 sì, 2 no, 6 accessi; elimina
+  lotto mai usato → righe collegate rimosse, lotto usato → 409. CMS: lotto creato dal modulo (2 tour,
+  30 usi) → dettaglio e lista mostrano entrambi i tour.
+- Test unitari: 6/6 del blocco versioni; `app.controller.spec.ts` fallisce già prima (non toccato).
+- Limite noto: l'app conferma lo sblocco del tour aperto; gli altri tour del codice risultano sbloccati
+  quando li si apre (nessun aggiornamento delle app necessario).
+
+## Fase 4 — Acquisto in-app (piano da approvare)
+Prodotti "non consumabili" (si comprano una volta, restano per sempre, si recuperano con lo stesso account
+Apple/Google anche dopo una reinstallazione o su un telefono nuovo):
+`tour_presenti_mai_assenti` 4,99 € · `tour_unseen` 4,99 € · `pacchetto_due_tour` 7,99 € (sblocca entrambi).
+Chi possiede già uno dei due tour vede solo l'altro a 4,99 € (il pacchetto si nasconde).
+
+Prima di tutto, cose che può fare solo l'utente (servono giorni per l'attivazione: meglio iniziare subito)
+- [ ] Apple (App Store Connect → Business): accettare il "Paid Applications Agreement", conto bancario
+      dell'associazione, moduli fiscali; iscrizione allo Small Business Program (commissione 15%);
+      stato "trader" UE (DSA) con indirizzo/telefono/email pubblici.
+- [ ] Google (Play Console → Impostazioni → Profilo pagamenti): profilo commerciante, conto bancario,
+      dati fiscali; verificare la commissione del 15%.
+- [ ] Render: una chiave (service account) per verificare gli acquisti Google dal backend.
+- [ ] Commercialista: incassi commerciali dell'associazione (l'IVA UE sugli acquisti la versano gli store).
+
+Backend
+- [ ] Tabella `purchases` (piattaforma, id transazione unico, prodotto, utente-dispositivo) → nessun acquisto
+      contato due volte.
+- [ ] `POST /purchases/verify`: Apple (transazione firmata StoreKit 2, verificata con la libreria ufficiale
+      Apple) o Google (Play Developer API + conferma dell'acquisto); prodotto → tour; accesso per sempre
+      (`source: purchase`). Lo stesso endpoint serve per "Ripristina acquisti".
+- [ ] Il dettaglio tour indica i prodotti in vendita per quel tour (id prodotto), così l'app sa cosa mostrare.
+
+App (Android 1.3.0 / iOS 1.9)
+- [ ] Android: Google Play Billing; iOS: StoreKit 2. Dettaglio tour protetto: "Acquista 4,99 €",
+      "Entrambi i tour 7,99 €", "Hai un codice?", "Ripristina acquisti". Prezzo mostrato dallo store
+      (valuta locale). Testi in it/en/fr.
+- [ ] Prove con gli ambienti di prova degli store (Sandbox Apple, tester di licenza Google), senza pagare.
+
+Pubblicazione
+- [ ] Prodotti creati negli store (via API dove possibile), revisione Apple dei prodotti insieme alla 1.9.
+- [ ] App live → Parte A (proteggere i tour + versione minima = 1.3.0 / 1.9).
+
+---
+
 # Tour a pagamento (48 ore) + codici voucher + blocco versioni vecchie (2 Nov 2026)
 
 ## Decisioni (utente, 2 Nov 2026)
